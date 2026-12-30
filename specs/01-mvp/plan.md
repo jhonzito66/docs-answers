@@ -76,7 +76,7 @@ The search has three forms behind one function: full text, vector, hybrid. The e
 
 `onnxruntime-node` is 308 MB on disk because it has files for every system. Linux needs about 48 MB (x64) or 26 MB (arm64). The
 Dockerfile keeps only its own. On Linux x64 its install script also fetches GPU files: `ONNXRUNTIME_NODE_INSTALL=skip` stops this.
-**(to check: Node 26, both processors, the final image size.)**
+Checked with Node 26: arm64 on a Mac, x64 by the `docker` job of CI. The image has 186 MB compressed, 724 MB on disk (arm64).
 
 **Search model:** `BAAI/bge-small-en-v1.5`, MIT, revision `5c38ec7c405ec4b44b94cc5a9bb96e735b38267a`.
 
