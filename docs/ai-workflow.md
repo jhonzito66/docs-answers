@@ -13,7 +13,7 @@ happened. Every log entry links to its evidence.
    after a review are not always reviewed again. The findings go on the PR as comments marked as written by an agent.
 4. **UI review.** Changed screens get their own review.
 5. **Verification.** Typecheck, lint and tests run locally and in CI. The PR states what was not verified.
-6. **Merge.** The orchestrating agent may merge a reviewed PR with passing checks. The owner reviews at the end of each phase.
+6. **Merge.** The orchestrating agent may merge a reviewed PR with passing checks. The owner sees the results at the end of a phase. He does not review the code.
    Only the owner makes the repository public.
 
 Commits written by an agent carry a `Co-Authored-By` line.
@@ -35,7 +35,7 @@ The skills are the work of their authors, not part of this repository. Spec Kit 
 
 ## Log
 
-Rows are added in T08 and T17. If a review found nothing, the row says so. The PRs have all findings; this table has the main ones.
+Rows are added in T08 and T17. T15 (the paid run) and T16 (recorded answers, which need T15) are not done. If a review found nothing, the row says so. The PRs have all findings; this table has the main ones.
 In every row the reviewer was an agent, and no person reviewed the code before the merge.
 
 | Task | PR | Review findings | What changed | Not verified |
@@ -54,6 +54,7 @@ In every row the reviewer was an agent, and no person reviewed the code before t
 | T11, T12 | [12](https://github.com/jhonzito66/docs-answers/pull/12) | Two agents reviewed, one the code and one the screen. Code: 123,150 random marks were all in the right place, but an empty table cell moved values under the wrong heading, and `grid[2][7]` was shown as `grid2`. Screen: a source in another document could open out of view, and the first text promised more than the app does. The PR has the rest | Fixed, and the code was **reviewed a second time**. That review found two new errors, fixed with tests but without a third review. Not done: sizes and section names in the library, which the API does not send. Left for later: a paid answer can wait up to 20 seconds if reading a document again hangs | A real phone, Safari, Firefox, a screen reader, a real answer from Claude |
 | T13 | [13](https://github.com/jhonzito66/docs-answers/pull/13) | The load test of the task, not the review, found the main error: of ten documents added at once, nine failed. The review, by reading the code, found no blocking error and asked for the measured numbers | A short pause before each batch of the search model: ten of ten, also with one CPU. Accepted: the error for a malformed address has no security headers | x64 outside CI; live mode in the container; documents of 200 KB with one CPU on the final code. Blocked internet was not tried again after the last fix |
 | T14 | [14](https://github.com/jhonzito66/docs-answers/pull/14) | The 27 browser tests, not the review, found an error of the screen: if a document changed while an answer was written, the old text stayed with its mark. The review, by reading the code, found that a reader of an unchanged document lost the place when another one changed, and two places where a slow computer could make a test fail | Fixed, **without a second review**. The new test for the reader failed before the fix | Other browsers, a real phone, a screen reader, a real answer from Claude |
+| T17 | [15](https://github.com/jhonzito66/docs-answers/pull/15) | A last review of these pages and of the whole history found no key, no private path and no client name. The two commands for the paid answers stood in one block, so in some terminals the second one would be read as the key. The diagram said that Claude writes "from these passages only", which code cannot promise | Fixed, **without a second review** | A fresh copy started by a person who follows only the README. CI starts one with Docker |
 
 ### Mistakes worth knowing
 

@@ -11,7 +11,7 @@
 <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.svg">
 <source media="(prefers-color-scheme: light) and (max-width: 600px)" srcset="docs/media/hero-phone-light.svg">
 <source media="(prefers-color-scheme: light)" srcset="docs/media/hero-light.svg">
-<img src="docs/media/hero-light.png" width="880" alt="Ask your documents. See the exact line. The app has the question: Does async work continue after handlerTimeout fires? Under it, the best passage, from the document Server. A green ribbon joins it to its place in the open document, where these words of the question are marked: fires, async work continues.">
+<img src="docs/media/hero-light.png" width="880" alt="Ask your documents. See the exact line. The app has the question: Does async work continue after handlerTimeout fires? Under it, the best passage, from the document Server. A green ribbon joins it to its place in the open document, where words of the question are marked, such as handlerTimeout, fires and async work continues.">
 </picture>
 
 *The real app, with a real search in the bundled Fastify documentation. No model wrote an answer here.*
@@ -49,7 +49,7 @@ flowchart TB
   Docs[("Documents, split into passages")] --> Search
   Search --> Passages["Up to five passages, each with its exact place"]
   Passages -->|"without a key, the default"| Screen["The passage, marked in its document"]
-  Passages -->|"with a key"| Claude["Claude writes from these passages only"]
+  Passages -->|"with a key"| Claude["Claude gets only the question and these passages"]
   Claude --> Check["Code looks for each quote in the document"]
   Check -->|"found"| Answer["Answer with its quotes"]
   Check -->|"no quote found"| Unknown["I don't know"]
@@ -86,14 +86,22 @@ delete all data, run `docker compose down --volumes`.
 <summary><b>Get written answers from Claude (costs money)</b></summary>
 <br>
 
-This calls the Claude API and costs money. It sends each question, and the passages that were found, to Anthropic.
+This calls the Claude API and costs money. It sends each question and the passages that were
+found, with their titles and headings, to Anthropic.
 
-```sh
-read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
-ANSWERS=live docker compose up
-```
+1. Run this alone. Then paste the key and press Enter. It shows nothing.
 
-The first command waits for you to paste the key and press Enter, and shows nothing. Do not write the key in a file or directly in a
+   ```sh
+   read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   ```
+
+2. Start the app:
+
+   ```sh
+   ANSWERS=live docker compose up
+   ```
+
+Do not write the key in a file or directly in a
 command. A key alone changes nothing: without `ANSWERS=live`, the app never calls the paid API. Anyone who can use Docker on your computer can see
 the key with `docker inspect` until you run `docker compose down`.
 

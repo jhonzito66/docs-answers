@@ -124,7 +124,7 @@ tasks do not touch the lockfile, except T12, which adds the packages of the chos
 ### T17 - Documents and clean-clone check
 - **Files:** `README.md`, `docs/architecture.md`, `docs/decisions/001-exact-quotes.md`, `002-untrusted-documents.md`, `003-which-search.md`, `docs/ai-workflow.md`, `docs/media/*`
 - **What:** README with the problem, a short recording, quick start with and without a key, the measured numbers, trade-offs and known limits. Three short decision pages. Workflow log with real findings and mistakes. Then a fresh agent follows only the README, and checks the history for secrets, private paths and names.
-- **Done when:** AC1, AC2, AC24 and AC27 hold, with evidence on the PR. Every statement links to code, a test or a result. The owner can explain each server file, and only he publishes the repository.
+- **Done when:** AC1, AC2, AC24 and AC27 hold, with evidence on the PR. Every statement links to code, a test or a result. Only the owner decides to publish the repository.
 - **Depends on:** T14, and T16 or its skip
 
 ## Parallel plan
