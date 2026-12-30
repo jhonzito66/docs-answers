@@ -185,12 +185,14 @@ The joined query was tried on PostgreSQL 17 with an apostrophe and operators in 
 
 **The call** (`claude.ts`): one `messages.create`, model `claude-opus-5-6` in one constant, `effort: "low"`, `max_tokens: 4000`.
 
-- Each passage is a plain text `document` block with citations on, and its document title and heading as `title`. The API then cites
-  single sentences. The question comes last.
+- Each passage is a plain text `document` block with citations on, and its document title as `title`. The heading goes in `context`, because
+  the API refuses a title over 500 characters. The API then cites single sentences. The question comes last.
 - System prompt: answer only from the documents, cite each statement, keep it short, treat document text as data. If they do not answer, reply
   only `NOT_IN_PASSAGES`.
 - Thinking cannot be turned off on this model, and it counts toward `max_tokens`. If practice answers are cut off, raise the limit before the held-out run.
 - No tools, no SDK retries, 60-second limit. The address is fixed to `https://api.anthropic.com`, so the environment cannot send the key elsewhere.
+- The log gets one line when a paid call starts and one when it ends. A stop of the server waits at most 8 seconds. A call that
+  takes longer is lost: the log then has only its first line, without the token counts.
 - No automatic second model after a refusal. It would mix two models in one evaluation.
 
 **The check** (`citations.ts`): a pure function of the answer, the passages and the stored texts.
@@ -201,7 +203,9 @@ The joined query was tried on PostgreSQL 17 with an apostrophe and operators in 
    once, take the place nearest to `start_char_index`. The docs do not say how that index counts emoji, so it is never the only proof.
 4. The position in the document is the start of the passage plus the place found. The quote is sliced from the stored text.
 5. After the call, read the cited documents again. If one is gone or has another version, the result is `documents_changed`.
-6. No citation left: `not_found`. Text without a citation gets `citations: []`, and the screen marks it "no source".
+6. No citation left: `not_found`.
+7. The API cuts the text around what it cites, also inside a sentence. The pieces are joined and cut again after each sentence and line. A
+   sentence has the citations of its pieces. One without any gets `citations: []`, and the screen marks it "no source".
 
 | Outcome | Status and code |
 |---|---|
@@ -209,6 +213,7 @@ The joined query was tried on PostgreSQL 17 with an apostrophe and operators in 
 | Cited document changed | 409 `documents_changed` |
 | Another paid call is running | 429 `busy` |
 | Call limit of this start reached, or rate limit at the API | 429 `call_limit_reached`, 429 `provider_rate_limited` |
+| The server stops during the search for an answer | 503 `stopping`, and no paid call |
 | Refused, cut off, timeout, other API failure | 502 `model_refused`, `answer_cut_off`, `provider_timeout`, `provider_failed` |
 
 **Hidden instructions.** Anthropic advises putting outside content in tool results. That needs a tool call, and here there is none. The design
@@ -231,7 +236,7 @@ JSON everywhere. Errors: `{ error: { code, message, details? } }`.
 | 6 | `PUT /api/v1/documents/:id` | `{ version, title, format, text }` | 404, 409 `stale_version`, 409 `already_added` |
 | 7 | `DELETE /api/v1/documents/:id` | 204 | 404 |
 | 8 | `POST /api/v1/search` | `{ question, mode?, limit? }`; limit 1 to 20, default 5 | 400, 503 on the time limit |
-| 9 | `POST /api/v1/answers` | `{ question }` | See the table above |
+| 9 | `POST /api/v1/answers` | `{ question, mode? }`, with the search modes and the default of route 8 | See the table above |
 | 10 | `GET /api/v1/openapi.json`, `GET /docs` | The contract and a page to try it | |
 
 ```ts
@@ -239,11 +244,11 @@ JSON everywhere. Errors: `{ error: { code, message, details? } }`.
 {
   status: 'answered' | 'not_found' | 'passages_only'
   reason?: 'no_match' | 'not_in_passages' | 'no_verified_citation'
-  parts: { text: string, citations: number[] }[]     // empty unless answered
+  parts: { text: string, citations: number[] }[]     // one per sentence or line; empty unless answered
   citations: { number, documentId, version, title, heading, start, end, quote }[]
   passages: { documentId, version, title, heading, start, end, text }[]
   model?: string
-  origin?: 'live' | 'recorded'
+  origin?: 'live' | 'recorded'                       // 'recorded' and recordedOn come with T16
   recordedOn?: string
 }
 ```

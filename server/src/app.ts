@@ -3,11 +3,10 @@ import swaggerUi from '@fastify/swagger-ui'
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import pg from 'pg'
-import { documentRoutes, type DocumentDeps } from './documents.ts'
-import { errorSchema, healthSchema, HttpError, limits, metaSchema, type Meta } from './schema.ts'
+import { answerRoutes, type AnswerDeps } from './answers.ts'
+import { documentRoutes } from './documents.ts'
+import { errorSchema, healthSchema, HttpError, limits, metaSchema } from './schema.ts'
 import { DEFAULT_SEARCH, searchRoutes } from './search.ts'
-
-export type Deps = DocumentDeps & { mode: Meta['mode'] }
 
 /** What may be logged of an unexpected error. Its message, and "detail" from PostgreSQL, can hold the text of a document. */
 export function loggable(error: Error & { code?: string }) {
@@ -31,7 +30,7 @@ function sendError(error: Error & { statusCode?: number; code?: string; validati
   return send(500, 'internal', 'Something went wrong on the server. Try again.')
 }
 
-const systemRoutes: FastifyPluginAsyncTypebox<Deps> = async (app, { pool, mode }) => {
+const systemRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, deps) => {
   app.get('/health', {
     schema: {
       summary: 'Check that the database answers',
@@ -39,7 +38,7 @@ const systemRoutes: FastifyPluginAsyncTypebox<Deps> = async (app, { pool, mode }
       response: { 200: healthSchema, '5xx': errorSchema },
     },
   }, async () => {
-    await pool.query('SELECT 1').catch(() => {
+    await deps.pool.query('SELECT 1').catch(() => {
       throw new HttpError(503, 'database_unavailable', 'The database does not answer.')
     })
     return { status: 'ok' as const }
@@ -47,13 +46,15 @@ const systemRoutes: FastifyPluginAsyncTypebox<Deps> = async (app, { pool, mode }
 
   app.get('/meta', {
     schema: { summary: 'How this copy is set up, and its limits', response: { 200: metaSchema } },
-  }, async () => ({ mode, defaultSearch: DEFAULT_SEARCH, limits }))
+  }, async () => ({
+    mode: deps.mode, answerModel: deps.mode === 'live' ? deps.claude.model : null, defaultSearch: DEFAULT_SEARCH, limits,
+  }))
 
   app.get('/openapi.json', { schema: { summary: 'This description of the API' } }, async () => app.swagger())
 }
 
 /** `log` receives one line of JSON per event. Without it, nothing is logged. */
-export function createApp(deps: Deps, log?: { write(line: string): void }) {
+export function createApp(deps: AnswerDeps, log?: { write(line: string): void }) {
   const app = fastify({
     logger: log ? {
       stream: log,
@@ -131,5 +132,6 @@ export function createApp(deps: Deps, log?: { write(line: string): void }) {
   app.register(systemRoutes, { ...deps, prefix: '/api/v1' })
   app.register(documentRoutes, { ...deps, prefix: '/api/v1' })
   app.register(searchRoutes, { ...deps, prefix: '/api/v1' })
+  app.register(answerRoutes, { ...deps, prefix: '/api/v1' })
   return app
 }

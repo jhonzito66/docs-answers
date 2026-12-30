@@ -82,7 +82,7 @@ not cover. Each one is checked by hand before use.
 
 ### Asking
 
-1. The person types a question (up to 500 characters) or picks one of a few examples.
+1. The person types a question (up to 500 characters) or picks one of a few examples. They can choose another search than the default.
 2. The passages appear first, with document, section and text.
 3. In live mode the answer follows. Each statement has numbered citations.
 4. A citation opens the document at the quote, which is marked. The person sees the text around it.

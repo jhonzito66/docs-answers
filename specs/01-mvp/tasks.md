@@ -114,7 +114,7 @@ tasks do not touch the lockfile. `docs/ai-workflow.md` changes only in T01, T08 
 - **Depends on:** T10, T14, Q4 and Q5. Skipped if Q4 is "no"
 
 ### T16 - Recorded answers
-- **Files:** `server/src/answers.ts`, `server/src/main.ts`, `web/src/Ask.tsx`, `web/src/Answer.tsx`, `server/test/db/answers.test.ts`, `docs/openapi.json`
+- **Files:** `server/src/answers.ts`, `server/src/schema.ts`, `server/src/main.ts`, `web/src/Ask.tsx`, `web/src/Answer.tsx`, `server/test/db/answers.test.ts`, `docs/openapi.json`
 - **What:** In `passages` mode, the same question over unchanged bundled documents replays the raw answer of T15 through the same citation check, with its label. The example questions include one with "I don't know".
 - **Done when:** Tests cover the replay, a changed document (no replay) and an unknown question (passages only).
 - **Depends on:** T15. Skipped if there was no run

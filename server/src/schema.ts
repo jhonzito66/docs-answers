@@ -11,6 +11,13 @@ export const limits = {
   questionCharacters: 500,
   /** In one search. */
   foundPassages: 20,
+  /** Sent to the model for one answer. */
+  answerPassages: 5,
+  /** The most that one answer can use, with the thinking of the model. */
+  answerTokens: 4000,
+  paidCallsAtOnce: 1,
+  /** Starts again at zero with the server, so it does not replace a spend limit in the Claude Console. */
+  paidCallsPerStart: 100,
 }
 
 /** An error that the caller may see. Everything else becomes a 500 without details. */
@@ -37,6 +44,7 @@ const searchMode = Type.Enum(['full_text', 'vector', 'hybrid'])
 
 export const metaSchema = Type.Object({
   mode: Type.Enum(['passages', 'live']),
+  answerModel: Type.Union([Type.String(), Type.Null()], { description: 'The model that writes the answers. Null in `passages` mode.' }),
   defaultSearch: searchMode,
   limits: Type.Object({
     documents: Type.Integer(),
@@ -45,6 +53,10 @@ export const metaSchema = Type.Object({
     passagesPerDocument: Type.Integer(),
     questionCharacters: Type.Integer(),
     foundPassages: Type.Integer({ description: 'In one search' }),
+    answerPassages: Type.Integer({ description: 'Sent to the model for one answer' }),
+    answerTokens: Type.Integer({ description: 'Output tokens of one answer, with the thinking of the model' }),
+    paidCallsAtOnce: Type.Integer(),
+    paidCallsPerStart: Type.Integer({ description: 'Since the start of the server' }),
   }),
 })
 
@@ -90,6 +102,28 @@ export const foundPassageSchema = Type.Object({
 })
 export const searchResultSchema = Type.Object({ passages: Type.Array(foundPassageSchema) })
 
+export const answerInputSchema = Type.Object({
+  question: searchInputSchema.properties.question,
+  mode: searchInputSchema.properties.mode,
+}, { additionalProperties: false })
+const { documentId, version, title, heading, start, end } = foundPassageSchema.properties
+export const answerSchema = Type.Object({
+  status: Type.Enum(['answered', 'not_found', 'passages_only']),
+  reason: Type.Optional(Type.Enum(['no_match', 'not_in_passages', 'no_verified_citation'], { description: 'Only with `not_found`' })),
+  parts: Type.Array(Type.Object({
+    text: Type.String({ description: 'Written by the model. Show it as text, never as HTML or Markdown.' }),
+    citations: Type.Array(Type.Integer(), { description: '`number` of each citation of any piece of this sentence. Empty: no source.' }),
+  }), { description: 'The answer, one sentence or line in each part, in order. Joined, they are the whole text. Empty unless `answered`.' }),
+  citations: Type.Array(Type.Object({
+    number: Type.Integer({ description: 'From 1, in the order of the answer' }),
+    documentId, version, title, heading, start, end,
+    quote: Type.String({ description: 'The text of the document from `start` to `end`, never text from the model' }),
+  })),
+  passages: Type.Array(foundPassageSchema, { description: 'What the search found, best first' }),
+  model: Type.Optional(Type.String({ description: 'The model that was called' })),
+  origin: Type.Optional(Type.Literal('live', { description: 'The answer was written for this request' })),
+})
+
 export type ApiError = Static<typeof errorSchema>
 export type SearchMode = Static<typeof searchMode>
 export type Meta = Static<typeof metaSchema>
@@ -98,5 +132,6 @@ export type Replacement = Static<typeof replacementSchema>
 export type DocumentSummary = Static<typeof documentSummarySchema>
 export type Document = Static<typeof documentSchema>
 export type FoundPassage = Static<typeof foundPassageSchema>
+export type Answer = Static<typeof answerSchema>
 /** "details" of a 409 already_added: the document that has this text. */
 export type AlreadyAddedDetails = { id: string }
