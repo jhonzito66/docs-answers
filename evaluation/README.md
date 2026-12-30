@@ -76,7 +76,7 @@ five, and MRR@10:
 | [**1,000**](results/search-practice.json) | 720 | 6, 0.177 | 11, 0.436 | 8, 0.355 | 0 |
 | [1,500](results/search-practice-passages-1500.json) | 585 | 5, 0.155 | 11, 0.403 | 8, 0.287 | 0 |
 
-Against 1,000, no search changed on more than 4 questions, and never with more than one win over its losses (p = 1 each time). To repeat a
+Against 1,000, no search changed on more than 4 questions, and none had more than one win more than losses (p = 1 each time). To repeat a
 row, change `PASSAGE_LENGTH` in `server/src/passages.ts`; that is why `commit` is null in two of the files.
 
 The other settings are usual values and were not compared: lists of 20, length normalization 1 in `ts_rank_cd`, and 60 in the fusion.
