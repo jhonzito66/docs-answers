@@ -88,10 +88,13 @@ Positions are JavaScript string indexes: most emoji count as 2. SQL never slices
 | Ten documents are added at once | All are added. A [pause of 10 ms](../server/src/embedder.ts) before each batch of the search model lets database connections open | [ten additions at once open their database connections while the model blocks the process](../server/test/db/documents.test.ts) |
 | Two people replace the same version | The second gets 409 `stale_version` | [of two replacements of the same version, the second is refused](../server/test/db/documents.test.ts) |
 | A cited document changes during the call | 409 `documents_changed`. The call may be paid | [a cited document that is replaced, also by the same text, or removed during the call refuses the answer](../server/test/db/answers.test.ts) |
-| It changes after the answer | The page marks nothing and says why | [code](../web/src/DocumentPane.tsx) |
+| It changes after the answer | The page marks nothing and says why | [AC25: a document is added, found, replaced and removed, and an old quote is never marked in a new text](../web/e2e/ask.spec.ts) |
 | Claude refuses, is cut off or fails | Each has its own code. The server never tries again | [refused, cut off and failed calls each have their own code, and none is tried again](../server/test/db/answers.test.ts) |
 | The caller leaves during a paid call | The call goes on and still counts as running | [a caller that hangs up does not free the place for another paid call](../server/test/db/answers.test.ts) |
 | The server stops during a paid call | It [waits for the answer](../server/test/db/answers.test.ts "a stop during a paid call waits for its answer"), at most 8 seconds. After that the paid answer is lost | [code](../server/src/main.ts) |
+
+The tests in [server/test](../server/test) use a real PostgreSQL where they need one. The [browser tests](../web/e2e) use the built page, the real server
+and a real database, but a fake search model. No test calls the real Claude, and [CI](../.github/workflows/ci.yml) runs them for each pull request.
 
 ## Limits
 

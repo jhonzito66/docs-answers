@@ -17,7 +17,9 @@ Assume that a document can fool the model completely, and limit what that can do
    document is shown as a quote.
 3. **Text stays text.** The API sends JSON. The page puts documents and answers in as text nodes, never as HTML. The Markdown of a document gives
    structure, such as headings and tables. Its HTML tags are left out, an image is only its description, and a link is only its text
-   ([code](../../web/src/markdown.ts), [test](../../web/test/markdown.test.ts)).
+   ([code](../../web/src/markdown.ts), [test](../../web/test/markdown.test.ts)). A
+   [browser test](../../web/e2e/ask.spec.ts "AC16: HTML and orders in a document, and an answer that obeys them, stay text") opens a document and an answer with
+   scripts and images in them, and nothing runs.
 4. **A second barrier in the browser.** The page and its files come with a [content security policy](../../server/src/app.ts). It allows scripts, styles,
    images and connections only from this server, and no inline script
    ([test](../../server/test/unit/web.test.ts "the page and its files have the right type, caching and security headers")). If a mistake ever let HTML
