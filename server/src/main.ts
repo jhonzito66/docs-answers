@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createApp, loggable } from './app.ts'
 import { readConfig } from './config.ts'
 import { createPool } from './db.ts'
@@ -35,7 +37,9 @@ const pool = createPool(config.databaseUrl)
 const answers = config.answers.mode === 'live'
   ? { mode: 'live' as const, claude: (await import('./claude.ts')).createClaude(config.answers.apiKey) }
   : { mode: 'passages' as const }
-const app = createApp({ pool, embedder, ...answers }, process.stdout)
+const web = fileURLToPath(new URL('../../web/dist', import.meta.url))
+// The folder is missing until the page is built. The API works without it.
+const app = createApp({ pool, embedder, ...answers }, process.stdout, existsSync(web) ? web : undefined)
 
 async function stop() {
   setTimeout(() => process.exit(1), 8_000).unref() // PostgreSQL rolls back what was not committed. A paid answer that is not ready is lost.

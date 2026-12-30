@@ -61,3 +61,16 @@ jobs:
       - run: npm run eval -- --check
       - run: npm run eval -- --held-out --check
         if: hashFiles('evaluation/results/search-held-out.json') != ''
+
+  # What a person does: a clean clone, one command, a question.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose up --build --wait --wait-timeout 600
+      - run: >-
+          curl --fail --silent --show-error http://localhost:3200/api/v1/search
+          --json '{"question":"What is the default bodyLimit?","mode":"vector"}' | grep '"title":"Server"'
+      - if: failure()
+        run: docker compose logs

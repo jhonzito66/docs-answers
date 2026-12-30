@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { createApp } from '../../src/app.ts'
 import { INDEX_KEY, prepareDocuments } from '../../src/documents.ts'
-import type { Embedder } from '../../src/embedder.ts'
+import { inTurns, type Embedder } from '../../src/embedder.ts'
 import type { DocumentSummary } from '../../src/schema.ts'
 import { testDatabase } from './helpers.ts'
 
@@ -379,6 +379,32 @@ test('a start killed while it prepares old documents again is finished by the ne
   assert.deepEqual(await rows('SELECT DISTINCT index_key FROM documents'), [{ index_key: INDEX_KEY }])
 })
 
+test('ten additions at once open their database connections while the model blocks the process', { timeout: 20_000 }, async (t) => {
+  // As in db.ts and with one slow CPU, but five times faster: 5 s for a connection, and 1 s for a batch.
+  const slowPool = new pg.Pool({ connectionString: process.env.TEST_DATABASE_URL, connectionTimeoutMillis: 1_000 })
+  let started = () => {}
+  const working = new Promise<void>((resolve) => { started = resolve })
+  const embedBatch = inTurns(async (texts: string[]) => {
+    started()
+    await new Promise(setImmediate) // The real model also lets the process breathe once for each batch.
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 200) // Blocks, as the real model does.
+    return embedder.embedPassages(texts)
+  })
+  const embedPassages = async (texts: string[]) => (await Promise.all(texts.map((text) => embedBatch([text])))).flat()
+  const server = createApp({ pool: slowPool, embedder: { ...embedder, embedPassages }, mode: 'passages' })
+  t.after(async () => {
+    await server.close()
+    await slowPool.end()
+  })
+  const post = async (text: string) => (await server.inject({
+    method: 'POST', url: '/api/v1/documents', payload: document({ text }), headers: { host: 'localhost' },
+  })).statusCode
+  const first = post('# Title\n\nText\n\n'.repeat(12)) // Twelve batches.
+  await working
+  const others = Array.from({ length: 9 }, () => post(randomUUID()))
+  assert.deepEqual(await Promise.all([first, ...others]), Array(10).fill(201))
+})
+
 // The server
 
 test('refuses requests from other websites and for other hosts', async () => {
@@ -404,7 +430,9 @@ test('refuses requests from other websites and for other hosts', async () => {
 })
 
 test('health, meta and unknown addresses', async () => {
+  logged = ''
   assert.deepEqual((await call('GET', '/health')).body, { status: 'ok' })
+  assert.equal(logged, '') // Docker asks every few seconds.
   assert.deepEqual((await call('GET', '/meta')).body, {
     mode: 'passages',
     answerModel: null,
@@ -418,9 +446,10 @@ test('health, meta and unknown addresses', async () => {
   await assertError(call('GET', '/documents/%'), 400, 'bad_request')
 
   const noDatabase = new pg.Pool({ host: '127.0.0.1', port: 1 })
-  const broken = createApp({ pool: noDatabase, embedder, mode: 'passages' })
+  const broken = createApp({ pool: noDatabase, embedder, mode: 'passages' }, { write: (line) => void (logged += line) })
   const response = await broken.inject({ url: '/api/v1/health', headers: { host: 'localhost' } })
   assert.deepEqual([response.statusCode, response.json().error.code], [503, 'database_unavailable'])
+  assert.match(logged, /The database does not answer/)
   await broken.close()
 })
 

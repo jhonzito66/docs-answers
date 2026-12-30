@@ -1,7 +1,9 @@
+import fastifyStatic from '@fastify/static'
 import swagger from '@fastify/swagger'
 import swaggerUi from '@fastify/swagger-ui'
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
-import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify'
+import { join } from 'node:path'
 import pg from 'pg'
 import { answerRoutes, type AnswerDeps } from './answers.ts'
 import { documentRoutes } from './documents.ts'
@@ -30,15 +32,29 @@ function sendError(error: Error & { statusCode?: number; code?: string; validati
   return send(500, 'internal', 'Something went wrong on the server. Try again.')
 }
 
+/** The built web page, from the absolute path of its folder. */
+function webRoutes(app: FastifyInstance, root: string) {
+  app.register(fastifyStatic, {
+    root,
+    wildcard: false, // One route per file found at the start: no other path can reach the disk.
+    setHeaders(reply, path) {
+      // Vite puts a hash of the content in these names. The other files keep the default: ask every time if they changed.
+      if (path.startsWith(join(root, 'assets/'))) reply.header('Cache-Control', 'public, max-age=31536000, immutable')
+    },
+  })
+}
+
 const systemRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, deps) => {
   app.get('/health', {
+    logLevel: 'warn', // Docker asks every few seconds: a good answer is not worth two lines.
     schema: {
       summary: 'Check that the database answers',
       description: 'Errors: 503 `database_unavailable`.',
       response: { 200: healthSchema, '5xx': errorSchema },
     },
-  }, async () => {
+  }, async (request) => {
     await deps.pool.query('SELECT 1').catch(() => {
+      request.log.warn('The database does not answer')
       throw new HttpError(503, 'database_unavailable', 'The database does not answer.')
     })
     return { status: 'ok' as const }
@@ -53,8 +69,8 @@ const systemRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, deps) =>
   app.get('/openapi.json', { schema: { summary: 'This description of the API' } }, async () => app.swagger())
 }
 
-/** `log` receives one line of JSON per event. Without it, nothing is logged. */
-export function createApp(deps: AnswerDeps, log?: { write(line: string): void }) {
+/** `log` receives one line of JSON per event. Without it, nothing is logged. Without `webRoot`, only the API is served. */
+export function createApp(deps: AnswerDeps, log?: { write(line: string): void }, webRoot?: string) {
   const app = fastify({
     logger: log ? {
       stream: log,
@@ -86,7 +102,9 @@ export function createApp(deps: AnswerDeps, log?: { write(line: string): void })
   app.addHook('onRequest', async (request, reply) => {
     reply.headers({
       'X-Content-Type-Options': 'nosniff',
-      'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; " +
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
     })
     const { origin, host } = request.headers
     // A hostile domain can resolve to 127.0.0.1. The browser then treats this server as part of that site, but still sends its name.
@@ -133,5 +151,6 @@ export function createApp(deps: AnswerDeps, log?: { write(line: string): void })
   app.register(documentRoutes, { ...deps, prefix: '/api/v1' })
   app.register(searchRoutes, { ...deps, prefix: '/api/v1' })
   app.register(answerRoutes, { ...deps, prefix: '/api/v1' })
+  if (webRoot) webRoutes(app, webRoot)
   return app
 }

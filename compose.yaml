@@ -1,6 +1,29 @@
 name: docs-answers # Without it, the folder name decides, and two projects in folders called "repo" would share a database.
 
 services:
+  app:
+    build: .
+    init: true # Without it, process 1 ignores a stop signal that comes before the server is ready.
+    stop_grace_period: 20s # The server gives open requests 8 seconds, and a batch of the search model can delay that.
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/docs_answers
+      HOST: 0.0.0.0 # Inside the container only: the port is published on 127.0.0.1.
+      # Both come from your shell, or stay unset. The key enters the container only if ANSWERS is set.
+      ANSWERS:
+      ANTHROPIC_API_KEY: ${ANSWERS:+${ANTHROPIC_API_KEY:-}}
+    ports:
+      - 127.0.0.1:${APP_PORT:-3200}:3200
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The image has no curl or wget. A Host other than 127.0.0.1 or localhost gets 403.
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3200/api/v1/health').then((r) => process.exit(r.ok ? 0 : 1))"]
+      interval: 5s
+      timeout: 30s # On one busy CPU, the search model blocks the server for seconds at a time.
+      retries: 3
+      start_period: 600s # The first start prepares the documents: 1 minute on a Mac, 2 with one CPU. A crash is still seen at once.
+
   db:
     image: pgvector/pgvector:1.0.0-pg17
     # The log of a refused row would otherwise quote the document.
