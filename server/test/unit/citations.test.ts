@@ -60,7 +60,12 @@ test('a part is a whole sentence or line: pieces are joined, and a sentence with
     ['Real. [1]', 'fastify is lower case.', '"Quoted."', '**Bold.**', 'Is it?', 'Yes!', 'No'])
   assert.deepEqual(split(said('Two. Sentences.', one), said(' Invented.')), ['Two. [1]', 'Sentences. [1]', 'Invented.'])
   assert.deepEqual(split(said('\n\nReal', one), said('\n\n  invented line\n- '), said('item', one)), ['Real [1]', 'invented line', '- item [1]'])
-  assert.deepEqual(split(said('1. Use a hook, e.g. '), said('onRequest', one), said(', i.e. early.\n2. Invented.')), ['1. Use a hook, e.g. onRequest, i.e. early. [1]', '2. Invented.'])
+  assert.deepEqual(split(said('Use a hook, e.g. '), said('onRequest', one), said(', i.e. early. Invented.')), ['Use a hook, e.g. onRequest, i.e. early. [1]', 'Invented.'])
+  assert.deepEqual(split(said('Real…', one), said(' Invented… Invented.')), ['Real… [1]', 'Invented…', 'Invented.'])
+  // A number can be the whole statement, so the number of a list item stands alone too.
+  assert.deepEqual(split(said('1048576', one), said('. It cannot be changed.')), ['1048576. [1]', 'It cannot be changed.'])
+  assert.deepEqual(split(said('The limit is:\n'), said('1048576', one), said('. Invented.')), ['The limit is:', '1048576. [1]', 'Invented.'])
+  assert.deepEqual(split(said('1. '), said('Real', one), said('.\n2. Invented.')), ['1.', 'Real. [1]', '2.', 'Invented.'])
 })
 
 test('the quote comes from the stored document, not from the model or the passage', () => {

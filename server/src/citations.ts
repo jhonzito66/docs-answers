@@ -50,10 +50,11 @@ export function checkAnswer({ stopReason, parts }: Pick<ModelAnswer, 'stopReason
 /**
  * Cuts after each sentence and each line. The API cuts in the middle of a sentence, around what it cites, and such a piece
  * would look like a statement without a source. In doubt this cuts too often: two sentences left together would give the
- * source of one to the other. It does not cut after "e.g.", "i.e." and the number of a list item.
+ * source of one to the other. It does not cut after "e.g." and "i.e.". The number of a
+ * list item becomes a part of its own, because a number can also be the whole statement.
  */
 const splitSentences = (text: string) =>
-  text.split(/(?=\S)(?<=\S\s*)(?<=(?:[.!?]["'”’)\]*_`]*\s|\n)\s*)(?<!(?:\b(?:e\.g|i\.e)|^\s*\d+)\.\s+)/im)
+  text.split(/(?=\S)(?<=\S\s*)(?<=(?:[.!?…]["'”’)\]*_`]*\s|\n)\s*)(?<!\b(?:e\.g|i\.e)\.\s+)/i)
 
 /** The citations of each part that has a word between the two places. A space or a sign there is no statement. */
 function pointersWithin(parts: ModelAnswer['parts'], start: number, end: number) {
