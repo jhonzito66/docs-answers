@@ -164,8 +164,9 @@ One migration: `server/db/001_init.sql`. The project is new, so no number is tak
 
 - **Add:** split and embed outside a transaction, then insert the document and all passages in one.
 - **Replace:** the same, then lock the row, compare `version`, delete the old passages, insert the new ones, add 1 to `version`.
-- **Start:** take an advisory lock. If there are no documents, add the bundled ones in one transaction. Then prepare each
-  document whose `index_key` is old, one transaction each. Open the port last.
+- Both take one advisory lock inside the transaction, so that the limit of 100 documents and the check for the same text hold for requests at the same time.
+- **Start:** if there are no documents, add the bundled ones in one transaction, with the same lock and a second check. Then prepare
+  each document whose `index_key` is old, one transaction each. No lock is held while the model works. Open the port last.
 - Search is one SQL statement, so it sees one state of the database.
 - A model with another number of dimensions needs a new migration.
 
@@ -225,7 +226,7 @@ JSON everywhere. Errors: `{ error: { code, message, details? } }`.
 | 1 | `GET /api/v1/health` | Checks the database | 503 |
 | 2 | `GET /api/v1/meta` | Mode, answer model, default search, limits | |
 | 3 | `GET /api/v1/documents` | List without text | |
-| 4 | `POST /api/v1/documents` | `{ title, format, text }`; 201 | 400, 409 `already_added` (with id), 409 `too_many_documents`, 413 |
+| 4 | `POST /api/v1/documents` | `{ title, format, text }`; 201 | 400, 409 `already_added` (with id), 409 `too_many_documents`, 413 `text_too_large` (over 200,000 bytes in UTF-8), 413 `too_many_passages` (over 1,000) |
 | 5 | `GET /api/v1/documents/:id` | With text and version | 404 |
 | 6 | `PUT /api/v1/documents/:id` | `{ version, title, format, text }` | 404, 409 `stale_version`, 409 `already_added` |
 | 7 | `DELETE /api/v1/documents/:id` | 204 | 404 |
@@ -322,7 +323,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 | Full text wins, and vector search looks useless | This is a result, not a failure. Q3 decides before the numbers are known |
 | The model knows Fastify from training | Questions about real topics that are not in the documents; the owner's `supported` marks |
 | ONNX Runtime sends usage data to Microsoft by default (AC2) | `createEmbedder` turns it off before the first session, and a test with the real model checks it. The Dockerfile sets `ORT_DISABLE_TELEMETRY=1` too |
-| The model blocks the process while it works (0.2 s for 40 passages in a container with 4 CPUs, 2 s with one) | Batches of 4, and other requests run between them. T06 measures it, and the health check of T13 waits longer than that |
+| The model blocks the process while it works (0.2 s for 40 passages in a container with 4 CPUs, 2 s with one) | Batches of 4, one at a time for the whole process, and other requests run between them. T06 measures it, and the health check of T13 waits longer than that |
 | The runtime fails on Node 26 or in the image | T05 comes early. Way out: the WebAssembly runtime, `onnxruntime-web`, which is slower |
 | Hugging Face is down or the file moves | Fixed revision and checksum. An existing image keeps working |
 | Lists, tables or code are cited in large pieces | The API splits plain text into sentences. Look at practice answers; the documented alternative is our own blocks |
