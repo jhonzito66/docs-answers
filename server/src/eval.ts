@@ -1,15 +1,20 @@
-// Measures the three searches on evaluation/questions.json. evaluation/README.md explains the metrics and the rule.
+// Measures the three searches on evaluation/questions.json and, with --live, the written answers. evaluation/README.md explains
+// the metrics and the rule.
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createInterface } from 'node:readline/promises'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { createPool } from './db.ts'
-import { INDEX_KEY, prepareDocuments } from './documents.ts'
+import { INDEX_KEY, prepareDocuments, type DocumentDeps } from './documents.ts'
 import { createEmbedder, type Embedder } from './embedder.ts'
+import { evaluateAnswers, isAnswer, review } from './eval-answers.ts'
 import { migrate } from './migrate.ts'
-import { normalizeText, PASSAGE_LENGTH } from './passages.ts'
+import { PASSAGE_LENGTH } from './passages.ts'
 import { limits, type SearchMode } from './schema.ts'
-import { search, searchSettings } from './search.ts'
+import { DEFAULT_SEARCH, search, searchSettings } from './search.ts'
 
 export type Question = {
   id: string
@@ -118,10 +123,10 @@ export function differences(saved: Result, now: Result): string[] {
 // The run
 
 /**
- * Loads the bundled documents into a schema of its own, asks the questions and removes the schema. The library of the person,
+ * Loads the bundled documents into a schema of its own, lends them to `work` and removes the schema. The library of the person,
  * in "public", is never written.
  */
-export async function measure(databaseUrl: string, embedder: Embedder, questions: Question[]) {
+export async function withLibrary<T>(databaseUrl: string, embedder: Embedder, work: (deps: DocumentDeps) => Promise<T>): Promise<T> {
   // "public" is needed for the vector extension.
   const pool = createPool(`${databaseUrl}${databaseUrl.includes('?') ? '&' : '?'}options=-c%20search_path%3Deval,public`, {})
   try {
@@ -134,25 +139,7 @@ export async function measure(databaseUrl: string, embedder: Embedder, questions
       try {
         await migrate(pool)
         await prepareDocuments({ pool, embedder })
-        const { rows: documents } = await pool.query<{ id: string; source: string; bodies: string[] }>(
-          'SELECT d.id, source, array_agg(body) AS bodies FROM eval.documents d JOIN eval.passages ON document_id = d.id GROUP BY d.id')
-
-        const isAnswer = (accepted: Question['accepted'], source: string | undefined, text: string) =>
-          accepted.some((answer) => answer.source === source && text.includes(normalizeText(answer.quote)))
-        const cutQuotes = questions.flatMap(({ accepted }) => accepted)
-          .filter((answer) => !documents.some(({ source, bodies }) => bodies.some((body) => isAnswer([answer], source, body)))).length
-
-        const positions: Positions[] = []
-        for (const { id, question, wording, accepted } of questions) {
-          const place = async (mode: SearchMode) => {
-            const passages = await search({ pool, embedder }, question, mode, limits.foundPassages)
-            const index = passages.findIndex(({ documentId, text }) =>
-              isAnswer(accepted, documents.find((document) => document.id === documentId)?.source, text))
-            return index < 0 ? null : index + 1
-          }
-          positions.push({ id, wording, full_text: await place('full_text'), vector: await place('vector'), hybrid: await place('hybrid') })
-        }
-        return { passages: documents.reduce((sum, { bodies }) => sum + bodies.length, 0), cutQuotes, positions }
+        return await work({ pool, embedder })
       } finally {
         await owner.query('DROP SCHEMA IF EXISTS eval CASCADE')
       }
@@ -164,6 +151,25 @@ export async function measure(databaseUrl: string, embedder: Embedder, questions
   }
 }
 
+export const measure = (databaseUrl: string, embedder: Embedder, questions: Question[]) => withLibrary(databaseUrl, embedder, async (deps) => {
+  const { rows: documents } = await deps.pool.query<{ id: string; source: string; bodies: string[] }>(
+    'SELECT d.id, source, array_agg(body) AS bodies FROM eval.documents d JOIN eval.passages ON document_id = d.id GROUP BY d.id')
+  const cutQuotes = questions.flatMap(({ accepted }) => accepted)
+    .filter((answer) => !documents.some(({ source, bodies }) => bodies.some((body) => isAnswer([answer], source, body)))).length
+
+  const positions: Positions[] = []
+  for (const { id, question, wording, accepted } of questions) {
+    const place = async (mode: SearchMode) => {
+      const passages = await search(deps, question, mode, limits.foundPassages)
+      const index = passages.findIndex(({ documentId, text }) =>
+        isAnswer(accepted, documents.find((document) => document.id === documentId)?.source, text))
+      return index < 0 ? null : index + 1
+    }
+    positions.push({ id, wording, full_text: await place('full_text'), vector: await place('vector'), hybrid: await place('hybrid') })
+  }
+  return { passages: documents.reduce((sum, { bodies }) => sum + bodies.length, 0), cutQuotes, positions }
+})
+
 /** The commit that was measured. Null if there are changes on top of it, or no git. */
 function measuredCommit(root: URL): string | null {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
@@ -174,12 +180,72 @@ function measuredCommit(root: URL): string | null {
   }
 }
 
-async function main() {
-  const { values: { 'held-out': heldOut, check } } = parseArgs({
-    options: { 'held-out': { type: 'boolean', default: false }, check: { type: 'boolean', default: false } },
+/** The paid run, or the marks of a person. Needs a terminal, because only a person may start it. */
+async function answersMain(set: Question['set'], marking: boolean) {
+  if (!process.stdin.isTTY) throw new Error('--live needs a person at a terminal.')
+  const questions = (JSON.parse(readFileSync(new URL('evaluation/questions.json', root), 'utf8')) as Question[]).filter((question) => question.set === set)
+  const resultFile = (name: Question['set']) => new URL(`evaluation/results/answers-${name}.json`, root)
+
+  if (marking) {
+    if (!existsSync(resultFile(set))) throw new Error(`There are no saved ${set} answers yet.`)
+    const readKey = async () => {
+      process.stdin.setRawMode(true).resume()
+      const [data] = await once(process.stdin, 'data')
+      process.stdin.setRawMode(false).pause()
+      return String(data).charAt(0)
+    }
+    return review(resultFile(set), questions, readKey, console.log)
+  }
+
+  const databaseUrl = process.env.DATABASE_URL
+  const apiKey = process.env.ANTHROPIC_API_KEY?.trim()
+  const { createClaude } = await import('./claude.ts') // Only here: nothing else in this file can call the paid API.
+  // Every file that decides what is sent or what is accepted. The prompt and the model are in claude.ts.
+  const code = createHash('sha256')
+  for (const name of ['claude', 'citations', 'passages', 'search']) code.update(readFileSync(new URL(`${name}.ts`, import.meta.url)))
+  let stopping = false
+  await evaluateAnswers({
+    set, questions, resultFile, commit: measuredCommit(root), print: console.log, stopping: () => stopping,
+    settings: {
+      index: INDEX_KEY, passageLength: PASSAGE_LENGTH, ...searchSettings, search: DEFAULT_SEARCH,
+      answerPassages: limits.answerPassages, answerTokens: limits.answerTokens, code: code.digest('hex'),
+    },
+    connect: () => {
+      if (!databaseUrl) throw new Error('DATABASE_URL is not set')
+      if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set. evaluation/README.md shows how to set it without leaving it in the shell history.')
+      return createClaude(apiKey)
+    },
+    confirm: async (text) => {
+      const terminal = createInterface({ input: process.stdin, output: process.stdout })
+      try {
+        return await terminal.question(text)
+      } finally {
+        terminal.close()
+      }
+    },
+    withLibrary: async (work) => {
+      let stoppedAt = 0
+      process.on('SIGINT', () => {
+        // npm passes Ctrl+C on, so one key press can arrive twice.
+        if (stopping && performance.now() - stoppedAt > 1000) process.exit(130)
+        if (stopping) return
+        stopping = true
+        stoppedAt = performance.now()
+        console.log('\nStopping after this answer is saved. That can take a minute. Ctrl+C again stops at once and can lose a paid answer.')
+      })
+      await withLibrary(databaseUrl!, await createEmbedder(), work)
+    },
   })
+}
+
+const root = new URL('../../', import.meta.url)
+
+async function main() {
+  const off = { type: 'boolean', default: false } as const
+  const { values: { 'held-out': heldOut, check, live, review: marking } } = parseArgs({ options: { 'held-out': off, check: off, live: off, review: off } })
   const set = heldOut ? 'held-out' : 'practice'
-  const root = new URL('../../', import.meta.url)
+  if (check && (live || marking)) throw new Error('--check repeats a search result. Answers cannot be repeated.')
+  if (live || marking) return answersMain(set, marking)
   const resultFile = (name: Question['set']) => new URL(`evaluation/results/search-${name}.json`, root)
   const readResult = async (name: Question['set']) => JSON.parse(await readFile(resultFile(name), 'utf8')) as Result
   const settings = { index: INDEX_KEY, passageLength: PASSAGE_LENGTH, ...searchSettings }
@@ -229,4 +295,13 @@ async function main() {
   }
 }
 
-if (import.meta.main) await main()
+if (import.meta.main) {
+  try {
+    await main()
+  } catch (error) {
+    // The message is enough for a person, and the library writes none if no database answers.
+    const { message, code } = error as Error & { code?: string }
+    console.error(code === 'ECONNREFUSED' ? 'The database cannot be used. Check DATABASE_URL and that the database runs.' : message)
+    process.exitCode = 1
+  }
+}
