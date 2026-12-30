@@ -1,4 +1,5 @@
 node_modules/
+server/models/
 dist/
 test-results/
 playwright-report/
