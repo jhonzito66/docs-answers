@@ -82,7 +82,7 @@ test('an old database gets only the new file, and a file that stops in the middl
 
 test('tables made in another schema can be removed without removing the vector type', async () => {
   await emptyDatabase()
-  await pool.query('CREATE SCHEMA other')
+  await pool.query('DROP SCHEMA IF EXISTS other CASCADE; CREATE SCHEMA other') // A killed run leaves it behind.
   const url = new URL(process.env.TEST_DATABASE_URL!)
   url.searchParams.set('options', '-c search_path=other,public')
   const other = createPool(url.href)
