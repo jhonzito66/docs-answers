@@ -20,7 +20,21 @@ Commits written by an agent carry a `Co-Authored-By` line.
 
 ## Log
 
-Rows are added in T08 and T17. If a review found nothing, the row says so.
+Rows are added in T08 and T17. If a review found nothing, the row says so. The PRs have all findings; this table has the main ones.
+In every row the reviewer was an agent, and no person reviewed the code before the merge.
 
 | Task | PR | Review findings | What changed | Not verified |
 |---|---|---|---|---|
+| T01 | [1](https://github.com/jhonzito66/docs-answers/pull/1) | GPU files of the model runtime were blocked only in CI; four scripts were missing; the database health check could pass too early | All fixed by the orchestrating agent, **without a second review** | The runtime with a real model, and on Linux |
+| T04 | [2](https://github.com/jhonzito66/docs-answers/pull/2) | A query that timed out kept running and kept its locks; a killed test run broke all later runs | Fixed by the orchestrating agent, **without a second review** | A process killed during a migration; a database newer than the code |
+| T03 | [3](https://github.com/jhonzito66/docs-answers/pull/3) | A code fence on the line of a list item was missed, so a shell comment became a heading; two tests passed without the rule they were for | Fixed by the orchestrating agent, **without a second review**. Underlined headings and headings in quotes are still not read | How many tokens a passage has (measured in T06) |
+| T05 | [4](https://github.com/jhonzito66/docs-answers/pull/4) | `npm test` could pass with zero tests; the model blocks the process while it works; no CI job ran the real model | Tests fixed by the orchestrating agent, **without a second review**. The blocking is documented, not solved. The CI job came in T08 | Speed on a real x64 computer; whole vectors against the original Python model |
+| T06 | [5](https://github.com/jhonzito66/docs-answers/pull/5) | Several long documents at once made requests fail; stopping during an addition took 8 s; a log line could contain document text | Fixed, and **reviewed a second time**: the reviewer broke three fixes in a copy, and a test failed each time | Speed in a container; the OpenAPI file with an official validator |
+| T02 | [6](https://github.com/jhonzito66/docs-answers/pull/6) | A second agent answered all 80 questions before it saw the labels. 7 questions were unclear, unnatural or wrong about Fastify; 9 had missing or weak quotes; one question "without an answer" had a partial one | Changed before any search code existed. The new question texts had **no second check** | **No person checked the questions or their labels.** The plan said that the owner would; he decided not to |
+| T07 | [7](https://github.com/jhonzito66/docs-answers/pull/7) | No bug in the search. No test saw hybrid search take fewer than 20 passages of each list; a slow search gave a "try again" error | Fixed by the orchestrating agent, **without a second review**. Still no test sees `ts_rank` in place of `ts_rank_cd`, 59 in place of 60 in the fusion, or the missing rule for equal scores inside each list | How good the search is (T08) |
+
+### Mistakes worth knowing
+
+- **ONNX Runtime sent usage data to Microsoft during the first tests of T05.** It does this by default, and nobody had checked. It was
+  found during that task and turned off before the merge, with a test that looks for the files it leaves. What was already sent cannot be
+  taken back.

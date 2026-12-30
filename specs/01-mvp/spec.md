@@ -263,8 +263,8 @@ Each has an automated test unless marked (manual).
 - AC20. No key, question or document text appears in the logs, also after an error.
 
 **Evaluation**
-- AC21. `npm run eval` measures the three searches without a key and saves date, commit, settings, counts and every question's
-  positions. A second run on the same computer gives the same counts.
+- AC21. `npm run eval` measures the three searches without a key and saves the measured commit, settings, counts and every
+  question's positions (git has the dates). A second run on the same computer gives the same counts.
 - AC22. Every accepted quote exists in its document. The commit with the questions is older than the first commit of `server/src/search.ts`.
 - AC23. `npm run eval -- --live` shows the number of calls and the highest cost, and waits for a typed "yes".
 - AC24. Every number in the README matches a committed result file, with the sample size beside it, or is absent.

@@ -2,25 +2,27 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import type { DocumentDeps } from './documents.ts'
 import { errorSchema, HttpError, limits, searchInputSchema, searchResultSchema, type FoundPassage, type SearchMode } from './schema.ts'
 
-/** The evaluation decides if this changes. */
+/** Kept by the rule and the held-out result in evaluation/README.md: no other search won clearly. */
 export const DEFAULT_SEARCH: SearchMode = 'full_text'
+
+/** Saved in every result file of the evaluation. 1 in ts_rank_cd divides the score by 1 + the logarithm of the length. */
+export const searchSettings = { listLength: limits.foundPassages, lengthNormalization: 1, fusionConstant: 60 }
 
 // Each list is the best 20 passages of one kind of search, numbered from 1. Equal scores are sorted by id in SQL: in JavaScript
 // an id is a string, and "10" comes before "9". `value` is the placeholder of the question or of its vector.
 
 // The words come from to_tsvector and are quoted by PostgreSQL itself, so the cast to tsquery never sees the question. An error
 // in that cast would write the question to the log of the database. No words left gives NULL, which matches nothing.
-// 1 in ts_rank_cd divides the score by 1 + the logarithm of the length.
 const byWords = (value: string) => `(
-  SELECT id, row_number() OVER (ORDER BY ts_rank_cd(words, query, 1) DESC, id) AS place
+  SELECT id, row_number() OVER (ORDER BY ts_rank_cd(words, query, ${searchSettings.lengthNormalization}) DESC, id) AS place
   FROM passages, (SELECT string_agg(array_to_tsvector(ARRAY[lexeme])::text, ' | ')::tsquery AS query
                   FROM unnest(to_tsvector('english', ${value}::text))) AS question
-  WHERE words @@ query ORDER BY place LIMIT ${limits.foundPassages})`
+  WHERE words @@ query ORDER BY place LIMIT ${searchSettings.listLength})`
 
 // Reads every vector: exact, and fast enough for this many passages.
 const byMeaning = (value: string) => `(
   SELECT id, row_number() OVER (ORDER BY embedding <=> ${value}::vector, id) AS place
-  FROM passages ORDER BY place LIMIT ${limits.foundPassages})`
+  FROM passages ORDER BY place LIMIT ${searchSettings.listLength})`
 
 /** The passages that fit best, best first. At most 20. */
 export async function search({ pool, embedder }: DocumentDeps, question: string, mode: SearchMode, limit: number): Promise<FoundPassage[]> {
@@ -36,7 +38,7 @@ export async function search({ pool, embedder }: DocumentDeps, question: string,
   // Fusion, with its usual constant 60. With a single list it keeps the order of that list.
   const { rows } = await pool.query(
     `WITH best AS (
-       SELECT id, sum(1.0 / (60 + place)) AS score FROM (${lists.join(' UNION ALL ')}) AS found
+       SELECT id, sum(1.0 / (${searchSettings.fusionConstant} + place)) AS score FROM (${lists.join(' UNION ALL ')}) AS found
        GROUP BY id ORDER BY score DESC, id LIMIT $1)
      SELECT d.id AS "documentId", d.version, d.title, p.heading, p.start_at AS start, p.end_at AS "end", p.body AS text
      FROM best JOIN passages p USING (id) JOIN documents d ON d.id = p.document_id
