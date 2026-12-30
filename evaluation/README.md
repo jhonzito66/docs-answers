@@ -119,22 +119,23 @@ chosen in each request.
 **What this shows, and what not.** It does not show that full text is as good as vector search. Vector search found 6 more questions, and
 one loss fewer would have changed the decision. The practice questions point the same way, but the rule does not count them. With 40
 questions the intervals are wide and overlap. The clearest result is about wording: every search finds most answers if the question uses the
-words of the document, and few if it does not. With the default search, a person who does not know the words of the documents will
-often not get the right passage. The questions were written and checked by AI agents, so these shares are not a forecast for real people.
+words of the document, and few if it does not. The default search, full text, found none of the 16 questions that
+use other words, so a person who does not know the words of the documents will seldom get the right passage. The questions were written and checked by AI agents, so these shares are not a forecast for real people.
 
 ### Three misses
 
 - **q11, "What does FST_ERR_DUPLICATED_ROUTE mean?"** (full text: not in 20, vector: 4, hybrid: 12). PostgreSQL splits the name into `fst`,
-  `err`, `duplic` and `rout`. The table of contents of the Errors page repeats `fst` and `err` up to 56 times in one passage, so its parts
+  `err`, `duplic` and `rout`. The table of contents of the Errors page repeats `fst` and `err` up to 28 times each in one passage, so its parts
   take the first places. One of them has the name, but not the meaning.
 - **q27, "I get "app.use is not a function". What do I need to install?"** (no search has it in 20). PostgreSQL keeps `app.use` as one word, and
-  the page writes `fastify.use`. The passage has none of the words of the question: it says "requires an external plugin", not "install".
-  Vector search puts passages about decorators first.
+  the page writes `fastify.use`. The Middleware passage has none of the words of the question: it says "requires an external plugin", not "install".
+  Vector search puts a passage about decorators first.
 - **q47, "The app answers on my laptop, but nobody can reach it inside a pod. What should it bind to?"** (no search has it in 20). The passage
   says "Docker", "containers" and "listen on `0.0.0.0`", and shares no word with the question. Vector search does not connect "pod" with
   "container" here, and puts the list of tested operating systems first.
 
-The labels of these three are right.
+The labels of these three are right. After the run, an agent looked for unlisted answers in the first five results of every miss. It found
+two borderline passages (q29, q60), both only for hybrid search. Counting them would not change the decision. No label was changed.
 
 ## What this set cannot prove
 
