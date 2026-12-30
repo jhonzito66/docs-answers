@@ -1,0 +1,24 @@
+name: docs-answers # Without it, the folder name decides, and two projects in folders called "repo" would share a database.
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg17
+    # The log of a refused row would otherwise quote the document.
+    command: postgres -c log_error_verbosity=terse
+    environment:
+      POSTGRES_DB: docs_answers
+      POSTGRES_PASSWORD: postgres # local only: the port is published on 127.0.0.1
+    ports:
+      - 127.0.0.1:${DB_PORT:-15434}:5432
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # -h: the temporary server that runs during first setup listens on the socket only.
+      test: pg_isready -h 127.0.0.1 -U postgres
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 120s # The first start creates the database files, which can take long on a slow disk.
+
+volumes:
+  db-data:
