@@ -430,7 +430,9 @@ test('refuses requests from other websites and for other hosts', async () => {
 })
 
 test('health, meta and unknown addresses', async () => {
+  logged = ''
   assert.deepEqual((await call('GET', '/health')).body, { status: 'ok' })
+  assert.equal(logged, '') // Docker asks every few seconds.
   assert.deepEqual((await call('GET', '/meta')).body, {
     mode: 'passages',
     answerModel: null,
@@ -444,9 +446,10 @@ test('health, meta and unknown addresses', async () => {
   await assertError(call('GET', '/documents/%'), 400, 'bad_request')
 
   const noDatabase = new pg.Pool({ host: '127.0.0.1', port: 1 })
-  const broken = createApp({ pool: noDatabase, embedder, mode: 'passages' })
+  const broken = createApp({ pool: noDatabase, embedder, mode: 'passages' }, { write: (line) => void (logged += line) })
   const response = await broken.inject({ url: '/api/v1/health', headers: { host: 'localhost' } })
   assert.deepEqual([response.statusCode, response.json().error.code], [503, 'database_unavailable'])
+  assert.match(logged, /The database does not answer/)
   await broken.close()
 })
 
