@@ -233,6 +233,8 @@ test('a change in a prompt, a question or a document is a change of the settings
   for (const path of [...files, 'corpus/fastify']) cpSync(new URL(path, root), new URL(path, copy), { recursive: true })
   const before = hashSources(copy)
   assert.equal(before, hashSources(root))
+  writeFileSync(new URL('corpus/fastify/.DS_Store', copy), 'made by Finder, ignored by Git')
+  assert.equal(hashSources(copy), before)
   for (const path of files) {
     const content = readFileSync(new URL(path, copy))
     writeFileSync(new URL(path, copy), Buffer.concat([content, Buffer.from(' ')]))

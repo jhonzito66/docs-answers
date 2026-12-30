@@ -182,7 +182,7 @@ function measuredCommit(root: URL): string | null {
 
 /** Of every file that decides what is asked, sent or accepted. The prompt and the model are in claude.ts. */
 export function hashSources(folder: URL): string {
-  const corpus = readdirSync(new URL('corpus/fastify/', folder)).sort().map((name) => `corpus/fastify/${name}`)
+  const corpus = readdirSync(new URL('corpus/fastify/', folder)).filter((name) => name.endsWith('.md')).sort().map((name) => `corpus/fastify/${name}`)
   const code = ['claude', 'citations', 'passages', 'search'].map((name) => `server/src/${name}.ts`)
   const hash = createHash('sha256')
   for (const path of [...code, 'evaluation/questions.json', ...corpus]) {
