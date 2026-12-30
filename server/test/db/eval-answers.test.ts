@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, beforeEach, mock, test } from 'node:test'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createClaude, type Claude, type ModelAnswer } from '../../src/claude.ts'
 import { prepareDocuments } from '../../src/documents.ts'
-import { costQuestion, evaluateAnswers, mostTokens, readRun, report, review, summarizeAnswers } from '../../src/eval-answers.ts'
-import type { Question } from '../../src/eval.ts'
+import { costQuestion, createStop, evaluateAnswers, mostTokens, readRun, report, review, summarizeAnswers } from '../../src/eval-answers.ts'
+import { hashSources, type Question } from '../../src/eval.ts'
 import { limits, type FoundPassage } from '../../src/schema.ts'
 import { testDatabase } from './helpers.ts'
 
@@ -58,7 +58,7 @@ const claude: Claude = { model: 'claude-opus-5-6', ask: (question, passages) => 
 } }
 
 beforeEach(() => {
-  for (const name of readdirSync(folder)) rmSync(join(folder, name))
+  for (const name of readdirSync(folder)) rmSync(join(folder, name), { recursive: true })
   asked = []
   printed = ''
   confirmations = []
@@ -185,6 +185,64 @@ test('three failures in a row stop the run', async () => {
   assert.match(printed, /Stopped after three failures in a row\. Check the key/)
 })
 
+test('an answer between failures starts the count again', async () => {
+  reply = async (question) => question === 'plugin' ? answered('NOT_IN_PASSAGES') : { error: 'provider_failed', type: 'OverloadedError', status: 529 }
+  await run({ questions: ['listen', 'logger', 'plugin', 'hook', 'route'].map((question) => ask(question, question)) })
+  assert.equal(asked.length, 5)
+})
+
+test('if the file cannot be written, no call is made', async () => {
+  mkdirSync(`${fileURLToPath(resultFile('practice'))}.${process.pid}.tmp`) // In the place of the file that is written first.
+  await assert.rejects(run(), /EISDIR/)
+  assert.deepEqual(asked, [])
+})
+
+test('a damaged result file is named, and nothing is paid', async () => {
+  for (const content of ['', '{"answers": [', '{}']) {
+    writeFileSync(resultFile('practice'), content)
+    await assert.rejects(run(), /answers-practice\.json is damaged/)
+  }
+  assert.deepEqual([confirmations, asked], [[], []])
+})
+
+test('an answer without a checked quote is "I don\'t know", and the report says how many are of this kind', async () => {
+  reply = async (question) => question === 'logger' ? answered('NOT_IN_PASSAGES') : answered('From memory.')
+  await run()
+  assert.match(printed, /I don't know" 1, failed 0\n  In 1 of the "I don't know"[^]*I don't know" 2, failed 0\n  In 1 of the "I don't know"/)
+})
+
+test('one Ctrl+C that arrives twice does not end the process, and a second press does', () => {
+  let time = 5000
+  const exits: number[] = []
+  const stop = createStop((code) => exits.push(code), () => time, () => {})
+  assert.equal(stop.stopping(), false)
+  stop.press()
+  stop.press()
+  time += 1000
+  stop.press()
+  assert.deepEqual([stop.stopping(), exits], [true, []])
+  time += 1
+  stop.press()
+  assert.deepEqual(exits, [130])
+})
+
+test('a change in a prompt, a question or a document is a change of the settings', () => {
+  const root = new URL('../../../', import.meta.url)
+  const copy = pathToFileURL(`${folder}/`)
+  const files = ['server/src/claude.ts', 'server/src/citations.ts', 'server/src/passages.ts', 'server/src/search.ts', 'evaluation/questions.json', source]
+  for (const path of [...files, 'corpus/fastify']) cpSync(new URL(path, root), new URL(path, copy), { recursive: true })
+  const before = hashSources(copy)
+  assert.equal(before, hashSources(root))
+  for (const path of files) {
+    const content = readFileSync(new URL(path, copy))
+    writeFileSync(new URL(path, copy), Buffer.concat([content, Buffer.from(' ')]))
+    assert.notEqual(hashSources(copy), before, path)
+    writeFileSync(new URL(path, copy), content)
+  }
+  rmSync(new URL('corpus/fastify/Hooks.md', copy))
+  assert.notEqual(hashSources(copy), before)
+})
+
 test('a refused or cut-off answer was paid: it is a result, and is not asked again', async () => {
   reply = async () => ({ ...answered('Half'), stopReason: 'max_tokens' })
   await run()
@@ -210,6 +268,10 @@ test('answers of other code or settings are never mixed or overwritten', async (
   await run({ stopping: () => asked.length === 1 })
   await assert.rejects(run({ settings: { code: '2' } }), /mv evaluation\/results\/answers-practice\.json/)
   assert.equal(asked.length, 1)
+  await run() // Also when it is complete: the old report must not look like one of the new prompt.
+  printed = ''
+  await assert.rejects(run({ settings: { code: '2' } }), /mv evaluation\/results\/answers-practice\.json/)
+  assert.deepEqual([asked.length, printed], [3, ''])
 })
 
 test('the held-out run needs a commit and a complete practice run with the same settings, and is made once', async () => {
@@ -260,24 +322,25 @@ test('the numbers are the ones worked out by hand, and a mark counts only with a
   const raw = answered('')
   const part = (citations: number[], supported?: 'yes' | 'no' | 'skipped') => ({ text: 'Words.', citations, ...(supported && { supported }) })
   const summary = summarizeAnswers({
-    set: 'practice', commit: null, model: 'claude-opus-5-6', settings: {}, questions: { withAnswer: 4, withoutAnswer: 3 },
+    set: 'practice', commit: null, model: 'claude-opus-5-6', settings: {}, questions: { withAnswer: 4, withoutAnswer: 4 },
     answers: [
       { ...answer, id: '1', hasAnswer: true, status: 'answered', raw, ms: 3000, parts: [part([1], 'yes'), part([1]), part([1], 'no'), part([1], 'skipped'), part([], 'yes'), { text: ' ', citations: [] }] },
       { ...answer, id: '2', hasAnswer: true, status: 'not_found', raw, ms: 1000, passages: [{ source: '', heading: '', start: 0, end: 1, accepted: true }] },
-      { ...answer, id: '3', hasAnswer: true, status: 'not_found' },
+      { ...answer, id: '3', hasAnswer: true, status: 'not_found', reason: 'no_verified_citation' },
       { ...answer, id: '4', hasAnswer: false, status: 'answered', raw, ms: 9000 },
+      { ...answer, id: '6', hasAnswer: false, status: 'not_found', reason: 'no_verified_citation', raw, ms: 4000 },
     ],
     failures: ['5', '5', '1'].map((id) => ({ id, hasAnswer: id === '1', at: '', error: 'provider_failed', type: 'E' })),
   })
   assert.deepEqual(summary, {
-    withAnswer: { of: 4, answered: 1, notFound: 2, failed: 0, notAsked: 1, citesAcceptedPassage: 0, citesAcceptedQuote: 0, notFoundWithAcceptedPassageSent: 1 },
-    withoutAnswer: { of: 3, answered: 1, notFound: 0, failed: 1, notAsked: 1 },
+    withAnswer: { of: 4, answered: 1, notFound: 2, notVerified: 1, failed: 0, notAsked: 1, citesAcceptedPassage: 0, citesAcceptedQuote: 0, notFoundWithAcceptedPassageSent: 1 },
+    withoutAnswer: { of: 4, answered: 1, notFound: 1, notVerified: 1, failed: 1, notAsked: 1 },
     statements: { all: 5, withoutSource: 1, withQuote: 4 },
     supported: { yes: 1, no: 1, notReviewed: 2 },
-    calls: { answered: 3, failed: 3 },
-    inputTokens: 3000, outputTokens: 300,
-    dollars: 0.018, // 3 * (1000 * 4 + 100 * 20) / 1,000,000
-    seconds: { median: 3, longest: 9 },
+    calls: { answered: 4, failed: 3 },
+    inputTokens: 4000, outputTokens: 400,
+    dollars: 0.024, // 4 * (1000 * 4 + 100 * 20) / 1,000,000
+    seconds: { median: 3.5, longest: 9 }, // Of 1, 3, 4 and 9.
   })
 })
 

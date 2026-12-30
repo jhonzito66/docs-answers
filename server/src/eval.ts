@@ -3,14 +3,14 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createInterface } from 'node:readline/promises'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
 import { createPool } from './db.ts'
 import { INDEX_KEY, prepareDocuments, type DocumentDeps } from './documents.ts'
 import { createEmbedder, type Embedder } from './embedder.ts'
-import { evaluateAnswers, isAnswer, review } from './eval-answers.ts'
+import { createStop, evaluateAnswers, isAnswer, review } from './eval-answers.ts'
 import { migrate } from './migrate.ts'
 import { PASSAGE_LENGTH } from './passages.ts'
 import { limits, type SearchMode } from './schema.ts'
@@ -180,6 +180,18 @@ function measuredCommit(root: URL): string | null {
   }
 }
 
+/** Of every file that decides what is asked, sent or accepted. The prompt and the model are in claude.ts. */
+export function hashSources(folder: URL): string {
+  const corpus = readdirSync(new URL('corpus/fastify/', folder)).sort().map((name) => `corpus/fastify/${name}`)
+  const code = ['claude', 'citations', 'passages', 'search'].map((name) => `server/src/${name}.ts`)
+  const hash = createHash('sha256')
+  for (const path of [...code, 'evaluation/questions.json', ...corpus]) {
+    const content = readFileSync(new URL(path, folder))
+    hash.update(`${path} ${content.length}\n`).update(content)
+  }
+  return hash.digest('hex')
+}
+
 /** The paid run, or the marks of a person. Needs a terminal, because only a person may start it. */
 async function answersMain(set: Question['set'], marking: boolean) {
   if (!process.stdin.isTTY) throw new Error('--live needs a person at a terminal.')
@@ -200,15 +212,12 @@ async function answersMain(set: Question['set'], marking: boolean) {
   const databaseUrl = process.env.DATABASE_URL
   const apiKey = process.env.ANTHROPIC_API_KEY?.trim()
   const { createClaude } = await import('./claude.ts') // Only here: nothing else in this file can call the paid API.
-  // Every file that decides what is sent or what is accepted. The prompt and the model are in claude.ts.
-  const code = createHash('sha256')
-  for (const name of ['claude', 'citations', 'passages', 'search']) code.update(readFileSync(new URL(`${name}.ts`, import.meta.url)))
-  let stopping = false
+  const stop = createStop((code) => process.exit(code), () => performance.now(), console.log)
   await evaluateAnswers({
-    set, questions, resultFile, commit: measuredCommit(root), print: console.log, stopping: () => stopping,
+    set, questions, resultFile, commit: measuredCommit(root), print: console.log, stopping: stop.stopping,
     settings: {
       index: INDEX_KEY, passageLength: PASSAGE_LENGTH, ...searchSettings, search: DEFAULT_SEARCH,
-      answerPassages: limits.answerPassages, answerTokens: limits.answerTokens, code: code.digest('hex'),
+      answerPassages: limits.answerPassages, answerTokens: limits.answerTokens, code: hashSources(root),
     },
     connect: () => {
       if (!databaseUrl) throw new Error('DATABASE_URL is not set')
@@ -224,15 +233,7 @@ async function answersMain(set: Question['set'], marking: boolean) {
       }
     },
     withLibrary: async (work) => {
-      let stoppedAt = 0
-      process.on('SIGINT', () => {
-        // npm passes Ctrl+C on, so one key press can arrive twice.
-        if (stopping && performance.now() - stoppedAt > 1000) process.exit(130)
-        if (stopping) return
-        stopping = true
-        stoppedAt = performance.now()
-        console.log('\nStopping after this answer is saved. That can take a minute. Ctrl+C again stops at once and can lose a paid answer.')
-      })
+      process.on('SIGINT', () => stop.press())
       await withLibrary(databaseUrl!, await createEmbedder(), work)
     },
   })

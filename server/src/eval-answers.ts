@@ -65,7 +65,14 @@ const isStatement = ({ text }: { text: string }) => /[\p{L}\p{N}]/u.test(text)
 
 // The file
 
-export const readRun = (file: URL) => JSON.parse(readFileSync(file, 'utf8')) as Run
+export function readRun(file: URL): Run {
+  const text = readFileSync(file, 'utf8')
+  try {
+    const run = JSON.parse(text) as Run
+    if (Array.isArray(run.answers) && Array.isArray(run.failures)) return run
+  } catch {} // The message of JSON.parse does not name the file.
+  throw new Error(`${fileURLToPath(file)} is damaged. Repair it, or move it away to start again.`)
+}
 
 /** Reads the file again each time, so that marking answers in another terminal loses nothing. A stop leaves the old or the new file. */
 function update(file: URL, change: (run: Run) => void) {
@@ -87,6 +94,8 @@ export function summarizeAnswers({ model, questions, answers, failures }: Omit<R
     const withoutReply = [...unanswered.values()].filter((failure) => failure.hasAnswer === hasAnswer).length
     return {
       of, answered: count('answered'), notFound: count('not_found'), failed: count('failed') + withoutReply,
+      // The model wrote something, but no quote could be checked. So this is no judgement of the model that it does not know.
+      notVerified: inGroup.filter(({ reason }) => reason === 'no_verified_citation').length,
       notAsked: of - inGroup.length - withoutReply,
     }
   }
@@ -101,6 +110,7 @@ export function summarizeAnswers({ model, questions, answers, failures }: Omit<R
     inputTokens: calls.reduce((sum, call) => sum + call.usage.inputTokens, 0),
     outputTokens: calls.reduce((sum, call) => sum + call.usage.outputTokens, 0),
   }
+  const middle = (times: number[]) => (times[Math.floor((times.length - 1) / 2)]! + times[Math.ceil((times.length - 1) / 2)]!) / 2
   const times = answers.flatMap(({ ms }) => ms ?? []).sort((a, b) => a - b)
   return {
     withAnswer: {
@@ -116,7 +126,7 @@ export function summarizeAnswers({ model, questions, answers, failures }: Omit<R
     calls: { answered: calls.length, failed: failures.length },
     ...usage,
     dollars: Number(cost(model, usage).toFixed(4)),
-    seconds: times.length ? { median: times[Math.floor((times.length - 1) / 2)]! / 1000, longest: times.at(-1)! / 1000 } : null,
+    seconds: times.length ? { median: middle(times) / 1000, longest: times.at(-1)! / 1000 } : null,
   }
 }
 
@@ -128,21 +138,21 @@ function countNotAsked(run: Run) {
 export function report(run: Run): string {
   const { withAnswer, withoutAnswer, statements, supported, calls, seconds, ...total } = summarizeAnswers(run)
   const notAsked = countNotAsked(run)
-  const lines = (group: typeof withoutAnswer) => [
-    `  answered ${group.answered}, "I don't know" ${group.notFound}, failed ${group.failed}${group.notAsked ? `, not asked yet ${group.notAsked}` : ''}`,
-  ]
+  const counts = (group: typeof withoutAnswer) =>
+    `  answered ${group.answered}, "I don't know" ${group.notFound}, failed ${group.failed}${group.notAsked ? `, not asked yet ${group.notAsked}` : ''}\n` +
+    `  In ${group.notVerified} of the "I don't know", the model wrote an answer, and code refused it because no quote could be checked.`
   return [
     `${run.set} questions, answered by ${run.model}${notAsked ? ` - NOT COMPLETE, ${notAsked} not asked yet` : ''}`,
     '',
     `${withAnswer.of} questions that the documents answer`,
-    ...lines(withAnswer),
+    counts(withAnswer),
     `  Of the ${withAnswer.answered} answered, ${withAnswer.citesAcceptedPassage} quote a passage with an accepted answer, and ${withAnswer.citesAcceptedQuote} quote the accepted words.`,
     `  Of the ${withAnswer.notFound} "I don't know", ${withAnswer.notFoundWithAcceptedPassageSent} had a passage with an accepted answer. For the others, the search did not find one.`,
     '  Does not prove: that an answer is right, or that another quote is wrong. Another passage may answer too.',
     '',
     `${withoutAnswer.of} questions without an answer in the documents`,
-    ...lines(withoutAnswer),
-    `  "I don't know" is right here. Does not prove: how other questions would do. These are few, and an AI agent wrote them.`,
+    counts(withoutAnswer),
+    `  "I don't know" is right here, also if it came from code and not from the model. Does not prove: how other questions would do. These are few, and an AI agent wrote them.`,
     '',
     `${statements.all} statements in the answers`,
     `  with a checked quote ${statements.withQuote}, without a source ${statements.withoutSource}`,
@@ -157,6 +167,20 @@ export function report(run: Run): string {
 }
 
 // The run
+
+/** For Ctrl+C. The first press lets the running call end. npm passes the signal on, so one press can arrive twice. */
+export function createStop(exit: (code: number) => void, now: () => number, print: (text: string) => void) {
+  let stoppedAt: number | undefined
+  return {
+    stopping: () => stoppedAt !== undefined,
+    press() {
+      if (stoppedAt === undefined) {
+        stoppedAt = now()
+        print('\nStopping after this answer is saved. That can take a minute. Ctrl+C again stops at once and can lose a paid answer.')
+      } else if (now() - stoppedAt > 1000) exit(130)
+    },
+  }
+}
 
 export function costQuestion(set: string, model: string, left: number, saved: number): string {
   const highest = Math.ceil(Number((left * cost(model, mostTokens) * 100).toFixed(6))) / 100 // 300.00000000000006 cents are 300.
@@ -193,13 +217,15 @@ export async function evaluateAnswers({ set, commit, settings, questions, result
   const file = resultFile(set)
   const saved = existsSync(file) ? readRun(file) : undefined
   const left = questions.filter(({ id }) => !saved?.answers.some((answer) => answer.id === id)).length
-  if (saved && !left) {
+  const sameSettings = saved && isDeepStrictEqual(saved.settings, settings)
+  // After a change, a complete practice result is old and must make room. A complete held-out result stays the only one.
+  if (saved && !left && (sameSettings || set === 'held-out')) {
     print(`All answers are saved, and nothing is asked or paid again.\n\n${report(saved)}`)
     return
   }
 
   // Everything that can stop a run comes before the cost question.
-  if (saved && !isDeepStrictEqual(saved.settings, settings)) {
+  if (saved && !sameSettings) {
     const path = `evaluation/results/answers-${set}`
     throw new Error(`The code or the settings changed since the saved ${set} answers, and one result must not mix both.` + (set === 'practice'
       ? `\nTo start again and keep the old ones: mv ${path}.json ${path}-$(date +%s).json`
@@ -244,6 +270,7 @@ async function askAll(file: URL, questions: Question[], deps: DocumentDeps, clau
     // The same search and the same number of passages as POST /answers.
     const passages = await search(deps, question, DEFAULT_SEARCH, limits.answerPassages)
     if (stopping()) return
+    if (passages.length) update(file, () => {}) // A full disk must stop the run here, before a call is paid.
     const base = { id, hasAnswer: accepted.length > 0 }
     const askedAt = new Date().toISOString()
     const started = performance.now()
