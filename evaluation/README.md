@@ -5,7 +5,8 @@ search finds the right passage. They were written before any search code.
 
 **Who wrote them:** an AI agent (Claude), which saw only the documents. **Checked by:** a second agent,
 which answered each question before it looked at the quotes. No label was wrong. Before any search existed, 8 questions got a clearer text
-and 9 got better or more quotes. **Read by the owner:** not yet.
+and 9 got better or more quotes. **Read by the owner:** no. The owner decided
+not to read them, so no person has checked the questions or their labels.
 
 ## The questions
 
@@ -61,7 +62,7 @@ reported.
 
 - **Small differences are noise.** If 32 of 40 questions are found, the 95% interval is about 65% to 90%. The two wording groups are even smaller.
 - It is about one set of documents, in English, for developers. It says nothing about other documents.
-- An AI agent wrote the questions. Real people may ask in other ways, and may ask about other things.
+- AI agents wrote and checked the questions, and no person did. Real people may ask in other ways, and may ask about other things.
 - Another passage may answer a question and not be listed. The search then gets no point for it.
 - Most questions without an answer are about add-on packages or deployment. Questions that almost have an answer are harder, and are rare here.
 - It does not measure whether a written answer is correct. It measures only whether the passage was found.

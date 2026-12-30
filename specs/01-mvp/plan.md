@@ -308,7 +308,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 
 | Phase | Tasks | Result |
 |---|---|---|
-| 0 Foundation | T01-T02 | Repository, documents, questions read by the owner |
+| 0 Foundation | T01-T02 | Repository, documents, questions |
 | 1 Search | T03-T08 | Search with measured numbers. **Stop: the owner sees them** |
 | 2 Answers | T09-T10 | Checked answers and their evaluation, with a fake client |
 | 3 Screen | T11-T14 | Approved design, one command to run, reviewed screen |
@@ -319,7 +319,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 
 | Risk | Response |
 |---|---|
-| **Questions written by an AI agent may be too easy or too close to the text** | Quote first, other wording for half, results per group, the owner reads all. It stays a limit |
+| **Questions written by an AI agent may be too easy or too close to the text** | Quote first, other wording for half, results per group, a second agent checks all. No person has read them. It stays a limit |
 | Full text wins, and vector search looks useless | This is a result, not a failure. Q3 decides before the numbers are known |
 | The model knows Fastify from training | Questions about real topics that are not in the documents; the owner's `supported` marks |
 | ONNX Runtime sends usage data to Microsoft by default (AC2) | `createEmbedder` turns it off before the first session, and a test with the real model checks it. The Dockerfile sets `ORT_DISABLE_TELEMETRY=1` too |
