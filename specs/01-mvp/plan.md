@@ -119,7 +119,7 @@ web/
   src/main.tsx  src/App.tsx  src/api.ts  src/texts.ts  src/styles.css
   src/markdown.ts       text to a tree with positions, and what to mark in it
   src/statements.ts     order of statements and sources
-  src/Ask.tsx  src/Answer.tsx  src/DocumentPane.tsx  src/Documents.tsx  src/Bridge.tsx
+  src/Ask.tsx  src/Answer.tsx  src/DocumentPane.tsx  src/Documents.tsx  src/Bridge.tsx  src/Icon.tsx
   test/*.test.ts        the logic, without a browser
   e2e/*.spec.ts
 ```

@@ -74,7 +74,8 @@ Both are variable fonts, latin only, served by the app. Other scripts use the fo
 **Wide, from 62rem (992 px).** The page itself does not scroll. Left: up to 37.5rem, scrolls alone. Then a gap of 5.5rem, only for the ribbon. Right: the
 sheet, to the edges of the window, with a bar and its own scroll. Below 80rem the left side is 26rem and the gap 3.5rem.
 
-**Narrow, below 62rem.** One column and no ribbon: there is no gap to cross. **The quote stands under its statement, without a tap.** "Read it in Server" opens the
+**Narrow, below 62rem.** One column and no ribbon: there is no gap to cross. **The quote stands under its statement, without a tap**, in one flow without its
+Markdown. "Read it in Server" opens the
 document over the page. "Back" and the Back button of the browser return to the same row. The address never holds the question. At 200% zoom,
 a 1440 px window gets this layout.
 
@@ -88,8 +89,8 @@ Nothing scrolls sideways from 320 px. Long lines of code and long words wrap, so
 - **Quote out of view:** it shrinks to a 3px line at the top or bottom of the sheet, which says where the quote is.
 - **Hidden:** on narrow screens, when nothing is open, and when a document changed or was removed. It is `aria-hidden`: the text says the same.
 - **First screen:** it joins an example to the document that answers it. Hover and focus move it. This shows how the app works before any question.
-- **Opening a place:** the middle of the quote goes to the middle of its row, if there is room. Close places scroll in 440 ms with a strong ease-out. From far away
-  the sheet jumps near and settles, because 80 KB flying by helps nobody. A wheel or a touch stops it. With `prefers-reduced-motion` it jumps.
+- **Opening a place:** the middle of the quote goes to the middle of its row, if there is room. Close places use the smooth scrolling of the browser, which a
+  wheel or a touch stops. From far away the sheet jumps near and settles, because 80 KB flying by helps nobody. With `prefers-reduced-motion` it jumps.
 - After that, the app never moves a side that somebody is reading.
 
 A row opens when the pointer rests on it for 130 ms, when its source has the focus, or with a click. Pointer and focus only show; a click or Enter also moves the
@@ -130,7 +131,8 @@ search used.
 **Statements.** The server gives whole sentences in order. A list number that is a part of its own stands before the next statement. A part without a source
 has a dashed square and "No source. Check this yourself." Two statements can have the same number. Only the chosen one is joined.
 
-**While an answer is written,** the button is off, so that one question cannot be paid twice.
+**While an answer is written,** the button is off, so that one question cannot be paid twice. When the answer arrives, its first source opens,
+except if the focus is in the document: somebody is reading there.
 
 ### Texts
 
@@ -156,7 +158,7 @@ has a dashed square and "No source. Check this yourself." Two statements can hav
 | No documents | **No documents yet** Add Markdown or plain text files, up to 200 KB each. Then ask a question about them. The example documents come back if you restart the app while this list is empty. |
 | Document changed | **This document changed after the answer** The quote may have moved or may be gone, so nothing is marked. This is the quote as it was: {quote} |
 | The same, for a passage | **This document changed after the search** The passage may have moved or may be gone, so nothing is marked. Search again to see the new text. |
-| Document removed | **This document was removed** The text on the left is from before that. |
+| Document removed | **This document was removed** The quote or passage that you opened is from before that. |
 | Quote only in syntax | **This quote cannot be marked** It is in a part of the document that is not shown, such as the address of a link: {quote} |
 
 In live mode an example only fills the question, because a click must not cost money by surprise. Without a model it searches at once.
@@ -191,7 +193,7 @@ If there are passages, "The passages below are complete." follows.
 
 ## Library
 
-Each row: title, "Example document" or "Added 30 December", and Remove. Above it: "20 of 100", the limits, and "Add documents".
+Each row: title, "Example" or "Added 30 December", and Remove. Above it: "20 of 100", the limits, and "Add documents".
 
 **Adding.** The button takes several `.md` and `.txt` files. They are sent one after another, and each has its own result: Waiting, Adding, Added, Not added with the reason. One refused
 file does not stop the next. After 3 seconds: "Adding. A long text takes about 10 seconds." There is no percentage, because the server gives none. The results stay until the next choice.

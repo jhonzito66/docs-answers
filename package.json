@@ -15,7 +15,7 @@
     "build": "npm run build --workspace web",
     "typecheck": "tsc",
     "lint": "oxlint --deny-warnings",
-    "test": "npm test --workspace server",
+    "test": "npm test --workspace web && npm test --workspace server",
     "test:model": "npm run test:model --workspace server",
     "eval": "node server/src/eval.ts",
     "test:e2e": "npm run test:e2e --workspace web --"
