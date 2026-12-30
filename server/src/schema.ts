@@ -8,6 +8,9 @@ export const limits = {
   titleCharacters: 200,
   /** A text of tiny sections would otherwise give 50,000 passages and keep the search model busy for many minutes. */
   passagesPerDocument: 1000,
+  questionCharacters: 500,
+  /** In one search. */
+  foundPassages: 20,
 }
 
 /** An error that the caller may see. Everything else becomes a 500 without details. */
@@ -30,13 +33,18 @@ export const errorSchema = Type.Object({
 
 export const healthSchema = Type.Object({ status: Type.Literal('ok') })
 
+const searchMode = Type.Enum(['full_text', 'vector', 'hybrid'])
+
 export const metaSchema = Type.Object({
   mode: Type.Enum(['passages', 'live']),
+  defaultSearch: searchMode,
   limits: Type.Object({
     documents: Type.Integer(),
     documentBytes: Type.Integer({ description: 'Of the text in UTF-8' }),
     titleCharacters: Type.Integer(),
     passagesPerDocument: Type.Integer(),
+    questionCharacters: Type.Integer(),
+    foundPassages: Type.Integer({ description: 'In one search' }),
   }),
 })
 
@@ -66,11 +74,29 @@ export const documentSummarySchema = Type.Object(summary)
 export const documentListSchema = Type.Object({ documents: Type.Array(documentSummarySchema) })
 export const documentSchema = Type.Object({ ...summary, text: Type.String() })
 
+export const searchInputSchema = Type.Object({
+  question: Type.String({ minLength: 1, maxLength: limits.questionCharacters }),
+  mode: Type.Optional(searchMode),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: limits.foundPassages, description: 'If absent: 5' })),
+}, { additionalProperties: false })
+export const foundPassageSchema = Type.Object({
+  documentId: summary.id,
+  version: Type.Integer({ description: 'Of the document. The positions are only right for this version.' }),
+  title: Type.String({ description: 'Of the document' }),
+  heading: Type.String({ description: 'Path of headings, such as `Server > bodyLimit`. Empty before the first heading.' }),
+  start: Type.Integer({ description: 'JavaScript string index into the text of the document' }),
+  end: Type.Integer({ description: 'The index after the last character' }),
+  text: Type.String({ description: 'The text of the document from `start` to `end`' }),
+})
+export const searchResultSchema = Type.Object({ passages: Type.Array(foundPassageSchema) })
+
 export type ApiError = Static<typeof errorSchema>
+export type SearchMode = Static<typeof searchMode>
 export type Meta = Static<typeof metaSchema>
 export type DocumentInput = Static<typeof documentInputSchema>
 export type Replacement = Static<typeof replacementSchema>
 export type DocumentSummary = Static<typeof documentSummarySchema>
 export type Document = Static<typeof documentSchema>
+export type FoundPassage = Static<typeof foundPassageSchema>
 /** "details" of a 409 already_added: the document that has this text. */
 export type AlreadyAddedDetails = { id: string }
