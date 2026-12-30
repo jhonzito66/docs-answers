@@ -1,0 +1,124 @@
+import swagger from '@fastify/swagger'
+import swaggerUi from '@fastify/swagger-ui'
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
+import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import pg from 'pg'
+import { documentRoutes, type DocumentDeps } from './documents.ts'
+import { errorSchema, healthSchema, HttpError, limits, metaSchema, type Meta } from './schema.ts'
+
+export type Deps = DocumentDeps & { mode: Meta['mode'] }
+
+/** What may be logged of an unexpected error. Its message, and "detail" from PostgreSQL, can hold the text of a document. */
+export function loggable(error: Error & { code?: string }) {
+  if (error instanceof pg.DatabaseError) return { code: error.code, constraint: error.constraint }
+  const at = error.stack?.split('\n').filter((line) => /^\s+at /.test(line)).slice(0, 5)
+  return { name: error.name, code: error.code, at }
+}
+
+function sendError(error: Error & { statusCode?: number; code?: string; validation?: unknown }, request: FastifyRequest, reply: FastifyReply) {
+  const send = (status: number, code: string, message: string, details?: unknown) =>
+    reply.code(status).send({ error: { code, message, details } })
+
+  if (error instanceof HttpError) return send(error.statusCode, error.code, error.message, error.details)
+  if (error.validation) return send(400, 'invalid_request', error.message)
+  if (error.statusCode === 413) return send(413, 'text_too_large', `A document can have at most ${limits.documentBytes / 1000} KB.`)
+  // Fastify's own errors, such as a body that is not JSON.
+  if (error.statusCode && error.statusCode < 500) return send(error.statusCode, 'bad_request', error.message)
+  request.log.error({ err: error }, 'Request failed')
+  return send(500, 'internal', 'Something went wrong on the server. Try again.')
+}
+
+const systemRoutes: FastifyPluginAsyncTypebox<Deps> = async (app, { pool, mode }) => {
+  app.get('/health', {
+    schema: {
+      summary: 'Check that the database answers',
+      description: 'Errors: 503 `database_unavailable`.',
+      response: { 200: healthSchema, '5xx': errorSchema },
+    },
+  }, async () => {
+    await pool.query('SELECT 1').catch(() => {
+      throw new HttpError(503, 'database_unavailable', 'The database does not answer.')
+    })
+    return { status: 'ok' as const }
+  })
+
+  app.get('/meta', {
+    schema: { summary: 'How this copy is set up, and its limits', response: { 200: metaSchema } },
+  }, async () => ({ mode, limits }))
+
+  app.get('/openapi.json', { schema: { summary: 'This description of the API' } }, async () => app.swagger())
+}
+
+/** `log` receives one line of JSON per event. Without it, nothing is logged. */
+export function createApp(deps: Deps, log?: { write(line: string): void }) {
+  const app = fastify({
+    logger: log ? {
+      stream: log,
+      serializers: {
+        // Without the query string: a person may put a question there by mistake.
+        req: ({ method, url }) => ({ method, url: url?.split('?')[0] }),
+        err: loggable as (error: Error) => ReturnType<typeof loggable> & { type: string; message: string; stack: string },
+      },
+    } : false,
+    // JSON can write one byte of text as six (\u0001). The limit of the text itself is checked later.
+    bodyLimit: limits.documentBytes * 6 + 10_000,
+    // By default, Fastify would turn null into "" and drop unknown fields without a word.
+    ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
+    // Errors before routing, such as a malformed URL.
+    frameworkErrors: (...args) => void sendError(...args),
+    requestTimeout: 60_000, // A client that stops sending is cut off.
+  })
+  app.setErrorHandler(sendError)
+  app.setNotFoundHandler(() => {
+    throw new HttpError(404, 'not_found', 'This address does not exist.')
+  })
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.headers({
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'",
+    })
+    const { origin, host } = request.headers
+    // A hostile domain can resolve to 127.0.0.1. The browser then treats this server as part of that site, but still sends its name.
+    if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host ?? '')) {
+      throw new HttpError(403, 'unknown_host', 'Open this app at localhost.')
+    }
+    // Browsers send Origin with every cross-site POST. Without one it is not a browser, for example curl.
+    if (!['GET', 'HEAD'].includes(request.method) && origin !== undefined && origin.replace(/^https?:\/\//, '') !== host) {
+      throw new HttpError(403, 'cross_site', 'Requests from other websites are refused.')
+    }
+  })
+
+  // Only JSON: a browser asks permission before it sends that to another site. Text that is not UTF-8 is refused here,
+  // because Fastify would replace each wrong byte without a word.
+  app.removeAllContentTypeParsers()
+  const parseJson = app.getDefaultJsonParser('error', 'error')
+  app.addContentTypeParser<Buffer>('application/json', { parseAs: 'buffer' }, (request, body, done) => {
+    let json: string
+    try {
+      json = new TextDecoder('utf-8', { fatal: true }).decode(body)
+    } catch {
+      return done(new HttpError(400, 'not_utf8', 'This is not a text in UTF-8.'))
+    }
+    void parseJson(request, json, done)
+  })
+
+  app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: {
+        title: 'Docs Answers',
+        version: '1',
+        description: 'Every error has the form `{ error: { code, message, details? } }`. There is no login: it is made for one person on one computer.',
+      },
+    },
+  })
+  app.register(swaggerUi, {
+    routePrefix: '/docs',
+    // The page has inline styles and an image inside its CSS.
+    staticCSP: "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'self'",
+  })
+  app.register(systemRoutes, { ...deps, prefix: '/api/v1' })
+  app.register(documentRoutes, { ...deps, prefix: '/api/v1' })
+  return app
+}
