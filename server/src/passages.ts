@@ -6,8 +6,11 @@ export function normalizeText(text: string): string {
   return text.toWellFormed().replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
 }
 
+/** In characters. After a change, raise the number in INDEX_KEY (documents.ts) and measure again (evaluation/README.md). */
+export const PASSAGE_LENGTH = 1000
+
 /** Splits a normalized text. `text.slice(start, end)` is the passage; only white space between passages is left out. */
-export function splitPassages(text: string, format: 'markdown' | 'text', maxLength = 1000): Passage[] {
+export function splitPassages(text: string, format: 'markdown' | 'text', maxLength = PASSAGE_LENGTH): Passage[] {
   const passages: Passage[] = []
   const sections = readSections(text, format)
 

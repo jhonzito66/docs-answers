@@ -58,6 +58,32 @@ five and the other does not. 6 wins and 0 losses is enough. 7 wins and 1 loss is
 No question, label or setting changes after a held-out result is seen. If a label is wrong, the numbers before and after are both
 reported.
 
+## Settings
+
+Only the practice questions may change a setting, and only one setting is compared: the longest passage, 1,000 characters (the start
+value) against 500 and 1,500. This rule was written before the first run:
+
+- 20 questions are few, so another length must win clearly. It replaces 1,000 only if at least one of the three searches wins with the
+  sign test above, and no search finds fewer questions in its first five.
+- In every other case 1,000 stays.
+
+The other settings are usual values and were not compared: lists of 20, length normalization 1 in `ts_rank_cd`, and 60 in the fusion.
+
+## How to run it
+
+It needs no key. `DATABASE_URL` is any PostgreSQL with pgvector. The run works in a schema named `eval`, which it removes, and does not
+change your documents.
+
+```
+npm run eval                           # practice questions; saves evaluation/results/search-practice.json
+npm run eval -- --check                # compares with the saved file and saves nothing
+npm run eval -- --held-out             # once, after the settings are committed
+npm run eval -- --held-out --check
+```
+
+`--check` fails if the settings are different, or if a count differs by more than one question. In a result file, `commit` is the code that
+was measured, and null means that it had uncommitted changes. A position is the place of the first right passage in a list of 20, or null.
+
 ## What this set cannot prove
 
 - **Small differences are noise.** If 32 of 40 questions are found, the 95% interval is about 65% to 90%. The two wording groups are even smaller.
