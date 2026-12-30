@@ -297,6 +297,7 @@ test('preparing again does not touch a document that another process replaces or
   whileEmbedding = async () => {
     whileEmbedding = () => {}
     assert.equal((await call('PUT', `/documents/${id}`, { ...document({ text }), version: 1 })).status, 200)
+    await makeOld() // As if the other process were an older version of the app.
   }
   await prepare()
   assert.deepEqual(await rows('SELECT body FROM passages'), [{ body: text }])
