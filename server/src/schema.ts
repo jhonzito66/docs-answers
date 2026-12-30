@@ -44,6 +44,7 @@ const searchMode = Type.Enum(['full_text', 'vector', 'hybrid'])
 
 export const metaSchema = Type.Object({
   mode: Type.Enum(['passages', 'live']),
+  answerModel: Type.Union([Type.String(), Type.Null()], { description: 'The model that writes the answers. Null in `passages` mode.' }),
   defaultSearch: searchMode,
   limits: Type.Object({
     documents: Type.Integer(),
@@ -52,6 +53,10 @@ export const metaSchema = Type.Object({
     passagesPerDocument: Type.Integer(),
     questionCharacters: Type.Integer(),
     foundPassages: Type.Integer({ description: 'In one search' }),
+    answerPassages: Type.Integer({ description: 'Sent to the model for one answer' }),
+    answerTokens: Type.Integer({ description: 'Output tokens of one answer, with the thinking of the model' }),
+    paidCallsAtOnce: Type.Integer(),
+    paidCallsPerStart: Type.Integer({ description: 'Since the start of the server' }),
   }),
 })
 

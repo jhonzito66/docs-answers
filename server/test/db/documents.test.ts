@@ -407,9 +407,11 @@ test('health, meta and unknown addresses', async () => {
   assert.deepEqual((await call('GET', '/health')).body, { status: 'ok' })
   assert.deepEqual((await call('GET', '/meta')).body, {
     mode: 'passages',
+    answerModel: null,
     defaultSearch: 'full_text',
     limits: {
       documents: 100, documentBytes: 200_000, titleCharacters: 200, passagesPerDocument: 1000, questionCharacters: 500, foundPassages: 20,
+      answerPassages: 5, answerTokens: 4000, paidCallsAtOnce: 1, paidCallsPerStart: 100,
     },
   })
   await assertError(call('GET', '/nothing'), 404, 'not_found')
@@ -470,7 +472,7 @@ test('the OpenAPI file is the committed one and lists every route', async (t) =>
   const routes = Object.entries<object>(body.paths).flatMap(([path, methods]) => Object.keys(methods).map((method) => `${method} ${path}`))
   assert.deepEqual(routes.sort(), [
     'delete /api/v1/documents/{id}', 'get /api/v1/documents', 'get /api/v1/documents/{id}', 'get /api/v1/health', 'get /api/v1/meta',
-    'get /api/v1/openapi.json', 'post /api/v1/documents', 'post /api/v1/search', 'put /api/v1/documents/{id}',
+    'get /api/v1/openapi.json', 'post /api/v1/answers', 'post /api/v1/documents', 'post /api/v1/search', 'put /api/v1/documents/{id}',
   ])
   // Not a full validation: no validator for OpenAPI is installed.
   assert.match(body.openapi, /^3\.1\.\d$/)

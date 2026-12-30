@@ -31,10 +31,14 @@ try {
 }
 
 const pool = createPool(config.databaseUrl)
-const app = createApp({ pool, embedder, mode: config.answers.mode }, process.stdout)
+// Loaded only in live mode, so that without it nothing here can call the paid API.
+const answers = config.answers.mode === 'live'
+  ? { mode: 'live' as const, claude: (await import('./claude.ts')).createClaude(config.answers.apiKey) }
+  : { mode: 'passages' as const }
+const app = createApp({ pool, embedder, ...answers }, process.stdout)
 
 async function stop() {
-  setTimeout(() => process.exit(1), 8_000).unref() // PostgreSQL rolls back what was not committed.
+  setTimeout(() => process.exit(1), 8_000).unref() // PostgreSQL rolls back what was not committed. A paid answer that is not ready is lost.
   await app.close()
   await pool.end()
 }
