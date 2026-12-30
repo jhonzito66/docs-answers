@@ -1,0 +1,1154 @@
+[
+  {
+    "id": "q01",
+    "question": "Is the payload parsed for GET requests?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/ContentTypeParser.md",
+        "quote": "Note that for `GET` and `HEAD` requests, the payload is never parsed."
+      }
+    ]
+  },
+  {
+    "id": "q02",
+    "question": "I added two body readers: one for an exact format name and one for a pattern. Which one runs if both fit?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/ContentTypeParser.md",
+        "quote": "Fastify first tries to match a content-type parser with a `string` value before\ntrying to find a matching `RegExp`."
+      }
+    ]
+  },
+  {
+    "id": "q03",
+    "question": "What is the default for parseAs in a custom content type parser?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/ContentTypeParser.md",
+        "quote": "+ `parseAs` (string): `'string'` or `'buffer'` to designate how the incoming\n  data should be collected. Default: `'buffer'`."
+      }
+    ]
+  },
+  {
+    "id": "q04",
+    "question": "A helper I attach to the app needs another helper. When do I learn that nobody added that one: at startup or on the first call?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Decorators.md",
+        "quote": "The dependency check occurs before the server instance boots, not during\nruntime."
+      },
+      {
+        "source": "corpus/fastify/Decorators.md",
+        "quote": "If any are missing, it fails\nat boot, ensuring dependencies are available during the request lifecycle."
+      }
+    ]
+  },
+  {
+    "id": "q05",
+    "question": "Which error is thrown if I call setDecorator for a decorator that does not exist?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Decorators.md",
+        "quote": "If the decorator does not exist, a `FST_ERR_DEC_UNDECLARED` error is thrown."
+      },
+      {
+        "source": "corpus/fastify/Decorators.md",
+        "quote": "  // This will throw FST_ERR_DEC_UNDECLARED due to typo in decorator name"
+      },
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "It throws an `FST_ERR_DEC_UNDECLARED` error if the decorator has not been\ndeclared."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "FST_ERR_DEC_UNDECLARED</a> | An attempt was made to access a decorator that has not been declared."
+      }
+    ]
+  },
+  {
+    "id": "q06",
+    "question": "Why does Fastify refuse an array or `{}` as the starting value of a field I add to req?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Decorators.md",
+        "quote": "In this example, the object reference would be shared with all requests, and\n**any mutation will impact all requests, potentially creating security\nvulnerabilities or memory leaks**."
+      }
+    ]
+  },
+  {
+    "id": "q07",
+    "question": "Does fastify-plugin also break encapsulation for plugins registered inside the one it wraps?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "`fastify-plugin` breaks encapsulation only for the plugin it wraps."
+      },
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "Plugins\nregistered inside it without `fastify-plugin` still create new encapsulated\ncontexts:"
+      },
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "The nested `register`\ncall still creates a grandchild context, so the `bar` decorator remains\navailable only in that context and its children."
+      }
+    ]
+  },
+  {
+    "id": "q08",
+    "question": "How can I get what I set up in an inner part of the app to show up in the outer part?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "If needed, encapsulation can be broken using [fastify-plugin][fastify-plugin],\nmaking anything registered in a descendant context available\nto the parent context."
+      },
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "The `foo` decorator is available in the root context because it is added\ndirectly by the plugin wrapped with `fastify-plugin`."
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "- Use the [`fastify-plugin`](https://github.com/fastify/fastify-plugin) module"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "Using the `fastify-plugin` module is recommended, as it solves this problem and\nallows passing a version range of Fastify that the plugin will support:"
+      },
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "childServer.register(fp(grandchildContext))"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "- Use the `'skip-override'` hidden property"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "If not using `fastify-plugin`, the `'skip-override'` hidden property can be used,"
+      }
+    ]
+  },
+  {
+    "id": "q09",
+    "question": "If a third-party package fails, can the browser see the original wording of the exception?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "Because `message` and `code` are forwarded as-is, errors thrown by libraries\n> deeper in your application are exposed to the client."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "The `error` property is the generic HTTP status text, but **`message` is\n`error.message` verbatim**."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "A database driver\n> error, for example, can leak schema details and query text:"
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "The default error handler serializes the error into a JSON body with the\n`statusCode`, `error`, and `message` properties"
+      }
+    ]
+  },
+  {
+    "id": "q10",
+    "question": "My inner setErrorHandler raises a plain string. Why does the outer one never see it?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "If a plugin's error handler re-throws an error that is not an instance of\n[Error](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error),\nit will not propagate to the parent context error handler."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "replace `throw 'foo'` with `throw new Error('foo')` in the `/bad` route to\nensure errors propagate through the custom error handling chain as intended."
+      }
+    ]
+  },
+  {
+    "id": "q11",
+    "question": "What does FST_ERR_DUPLICATED_ROUTE mean?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "FST_ERR_DUPLICATED_ROUTE</a> | The HTTP method already has a registered controller for that URL."
+      }
+    ]
+  },
+  {
+    "id": "q12",
+    "question": "Do browsers support HTTP/2 without a secure connection?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/HTTP2.md",
+        "quote": "HTTP/2 is supported in all modern browsers __only over a secure connection__:"
+      },
+      {
+        "source": "corpus/fastify/HTTP2.md",
+        "quote": "For microservices, HTTP/2 can connect in plain text, but this is not\nsupported by browsers."
+      }
+    ]
+  },
+  {
+    "id": "q13",
+    "question": "My server uses http2. How can older clients that do not speak it still connect?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/HTTP2.md",
+        "quote": "    allowHTTP1: true, // fallback support for HTTP1"
+      }
+    ]
+  },
+  {
+    "id": "q14",
+    "question": "Why is my preSerialization hook not called when the payload is a string?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "The hook is NOT called if the payload is a `string`, a `Buffer`, a\n> `stream`, or `null`."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "The hook is NOT called if the payload is a string, a Buffer,\n> a stream, or null."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "- objects are serialized, triggering the `preSerialization` lifecycle hook if\n    defined\n  - strings, buffers, and streams are sent to the client with appropriate headers\n    (no serialization)"
+      }
+    ]
+  },
+  {
+    "id": "q15",
+    "question": "My login check already refused the visitor, but the rest of my page logic still runs afterwards. What did I forget?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "If the hook is `async`, you\n__must__ `return reply`, or `await` the `send()` call, every time."
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "Calling `reply.send()` and letting the `async` function return on its own is\n__not__ sufficient."
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "  return reply // mandatory, so the request is not executed further"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "  // This is needed to signal the handler to wait for a response\n  // to be sent outside of the promise chain"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "If you are sending a response without `await` on it, make sure to always `return\nreply`:"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "  return reply.code(401).send({ error: 'unauthorized' })"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "returning or awaiting it is what makes the hook wait\nfor that"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "The hook chain then sees a\nresponse that has not ended yet and continues into the route handler."
+      }
+    ]
+  },
+  {
+    "id": "q16",
+    "question": "In onSend, is the Content-Length header set if I replace the payload with null?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "be aware that this will cause the `Content-Length` header to be set\n> to `0`, whereas the `Content-Length` header will not be set if the payload is\n> `null`."
+      }
+    ]
+  },
+  {
+    "id": "q17",
+    "question": "How can I notice that a user left the page while I am still working on the answer?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "The `onRequestAbort` hook is executed when a client closes the connection before\nthe entire request has been processed."
+      },
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "An `AbortSignal` that aborts when the handler timeout fires or the client\ndisconnects."
+      },
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "- `signal` - An `AbortSignal` that aborts on handler timeout or client\n  disconnect."
+      }
+    ]
+  },
+  {
+    "id": "q18",
+    "question": "In what order do onClose hooks execute across child and parent plugins?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "When multiple `onClose` hooks are registered across plugins, child-plugin hooks\nexecute before parent-plugin hooks."
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "This means a database plugin's `onClose`\nhook will run before the root-level `onClose` hooks:"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "  // Runs second — after child plugins have cleaned up"
+      }
+    ]
+  },
+  {
+    "id": "q19",
+    "question": "How long does a major release receive security updates after the next major release?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/LTS.md",
+        "quote": "Major releases will receive security updates for an additional six months\n   from the release of the next major release."
+      }
+    ]
+  },
+  {
+    "id": "q20",
+    "question": "What do I write in package.json so that npm never moves me to the next minor by itself?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/LTS.md",
+        "quote": "To avoid automatically receiving breaking security updates, it is possible to\n> use the tilde (`~`) range qualifier."
+      },
+      {
+        "source": "corpus/fastify/LTS.md",
+        "quote": "For example, to get patches for the 3.15\n> release, and avoid automatically updating to the 3.16 release, specify the\n> dependency as `\"fastify\": \"~3.15.x\"`."
+      }
+    ]
+  },
+  {
+    "id": "q21",
+    "question": "Is the handlerTimeout timer cancelled when I call reply.hijack()?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Lifecycle.md",
+        "quote": "The timer is cancelled when the response completes\nor when `reply.hijack()` is called."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "When `reply.hijack()` is called, the timeout timer is cleared — the handler\ntakes full responsibility for the response lifecycle."
+      }
+    ]
+  },
+  {
+    "id": "q22",
+    "question": "My endpoint returns data, but I never described its shape. What turns it into text?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Lifecycle.md",
+        "quote": "- The default `JSON.stringify` function"
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "if you are sending JSON objects, `send` will serialize the\nobject with\n[fast-json-stringify](https://www.npmjs.com/package/fast-json-stringify) if you\nset an output schema, otherwise, `JSON.stringify()` will be used."
+      }
+    ]
+  },
+  {
+    "id": "q23",
+    "question": "Can I enable the logger at runtime if it was disabled at the start?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "Note that if\nthe logger is disabled, it cannot be enabled at runtime."
+      }
+    ]
+  },
+  {
+    "id": "q24",
+    "question": "Why can't I log the body inside the req serializer?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "The body cannot be serialized inside the `req` serializer because the\n> request is serialized when the child logger is created."
+      },
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "At that time, the body\n> is not yet parsed."
+      }
+    ]
+  },
+  {
+    "id": "q25",
+    "question": "How do I keep login tokens out of what the server writes to disk?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "[Pino](https://getpino.io) supports low-overhead log redaction for masking\nvalues of specific properties in recorded logs."
+      },
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "For example, log all HTTP\nheaders except the `Authorization` header for security:"
+      },
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "    redact: ['req.headers.authorization'],"
+      },
+      {
+        "source": "corpus/fastify/Logging.md",
+        "quote": "Use [log redaction](#log-redaction) to remove sensitive information."
+      }
+    ]
+  },
+  {
+    "id": "q26",
+    "question": "Can I restrict middleware to a route with parameters, like /user/:id/comments?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Middleware.md",
+        "quote": "This does not support routes with parameters\n> (e.g., `/user/:id/comments`)."
+      }
+    ]
+  },
+  {
+    "id": "q27",
+    "question": "I get \"app.use is not a function\". What do I need to install?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Middleware.md",
+        "quote": "As of Fastify v3.0.0, middleware is not supported out of the box and requires\nan external plugin such as\n[`@fastify/express`](https://github.com/fastify/fastify-express) or\n[`@fastify/middie`](https://github.com/fastify/middie)."
+      },
+      {
+        "source": "corpus/fastify/Middleware.md",
+        "quote": "The following example registers the `@fastify/express` plugin and uses Express\nmiddleware:"
+      },
+      {
+        "source": "corpus/fastify/Middleware.md",
+        "quote": "[`@fastify/middie`](https://github.com/fastify/middie) can also be used, which\nprovides support for simple Express-style middleware with improved performance:"
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "You must register a plugin for handling middlewares, visit [`Middleware`](./Middleware.md) for more info."
+      }
+    ]
+  },
+  {
+    "id": "q28",
+    "question": "Does the prefix option work for routes wrapped with fastify-plugin?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "Be aware that if routes are wrapped with\n[`fastify-plugin`](https://github.com/fastify/fastify-plugin), this option will\nnot work"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "These options will be ignored when used with fastify-plugin."
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "The optional `options` parameter for `fastify.register` supports a predefined\nset of options that Fastify itself will use, except when the plugin has been\nwrapped with [fastify-plugin](https://github.com/fastify/fastify-plugin)."
+      },
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "If using [`fastify-plugin`](https://github.com/fastify/fastify-plugin) to wrap\nroutes, this option will not work."
+      }
+    ]
+  },
+  {
+    "id": "q29",
+    "question": "Something breaks during startup in a module I registered. Where do I deal with that?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "As a general rule, handle errors in the next `after` or `ready` block, otherwise\nthey will be caught inside the `listen` callback."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "Function called when all the plugins have been loaded. It takes an error\nparameter if something went wrong."
+      }
+    ]
+  },
+  {
+    "id": "q30",
+    "question": "My module takes settings with common names. How do I stop them from clashing with Fastify's own?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "To avoid collisions, a plugin should consider namespacing its options."
+      }
+    ]
+  },
+  {
+    "id": "q31",
+    "question": "Why does the Fastify team avoid native C++ modules?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Principles.md",
+        "quote": "For example, binary addons are forbidden because most JavaScript developers do\nnot have access to a compiler."
+      }
+    ]
+  },
+  {
+    "id": "q32",
+    "question": "What happens if I pass an error to send with a statusCode less than 400?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "If you are passing an error to `send` and the statusCode is less than\n> 400, Fastify will automatically set it at 500."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "If the error `statusCode` is less than 400, Fastify will automatically\nset it to 500 before calling the error handler."
+      }
+    ]
+  },
+  {
+    "id": "q33",
+    "question": "Which Content-Type header is set when I send a buffer?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "If you are sending a buffer and you have not set a `'Content-Type'` header,\n*send* will set it to `'application/octet-stream'`."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "`send` manages TypedArray like a Buffer, and sets the `'Content-Type'`\nheader to `'application/octet-stream'` if not already set."
+      }
+    ]
+  },
+  {
+    "id": "q34",
+    "question": "Is a string sent unmodified when the Content-Type is application/json?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "Even when the `Content-Type` header is set to `application/json`,\n> strings are sent unmodified by default."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "If you set the `Content-Type` header and pass a\nstring to `send`, it will be serialized with the custom serializer if one is\nset, otherwise, it will be sent unmodified."
+      }
+    ]
+  },
+  {
+    "id": "q35",
+    "question": "Can I tell the browser to begin fetching my assets while I am still building the page?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "This can improve performance by allowing the client to preload\nor preconnect to resources while the server is still generating the response."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "Early hints allow the client to\nstart processing resources before the final response is sent."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "- `.writeEarlyHints(hints, callback)` - Sends early hints to the user\n  while the response is being prepared."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "  link: '</styles.css>; rel=preload; as=style'"
+      }
+    ]
+  },
+  {
+    "id": "q36",
+    "question": "Can I add a checksum that I only know once the whole body is out?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "Trailer is usually used when you need a header that\nrequires heavy resources to be sent after the `data`, for example,\n`Server-Timing` and `Etag`."
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "reply.trailer('content-md5', function(reply, payload, done) {"
+      },
+      {
+        "source": "corpus/fastify/Reply.md",
+        "quote": "reply.trailer('content-md5', async function(reply, payload) {"
+      }
+    ]
+  },
+  {
+    "id": "q37",
+    "question": "What is request.port when the host does not include a port?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "It is `null` when the host does not include a port."
+      }
+    ]
+  },
+  {
+    "id": "q38",
+    "question": "Is it safe to look at the path the client sent to decide who may open an admin page?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "Do not use it for authorization\n> decisions; use `request.routeOptions.url` instead."
+      },
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "`request.url` is the raw request target and is neither percent-decoded\n> nor normalized, so it can differ from the matched route"
+      },
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "It is not percent-decoded or\nnormalized, so it can differ from the matched route"
+      }
+    ]
+  },
+  {
+    "id": "q39",
+    "question": "Can I remove a header with the request.headers setter?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Request.md",
+        "quote": "The setter is additive, so it cannot be used to *remove* a header"
+      }
+    ]
+  },
+  {
+    "id": "q40",
+    "question": "How do I write a literal `:` in a URL?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "To include a colon in a path without declaring a parameter, use a double colon."
+      },
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "fastify.post('/name::verb') // will be interpreted as /name:verb"
+      }
+    ]
+  },
+  {
+    "id": "q41",
+    "question": "Why does my `/:id` endpoint get an extra call each time I open the site in Chrome?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "Because non-static requests fall through to dynamic routes when no static route\nmatches, root-level parametric routes (such as `/:param`) or wildcard routes\n(such as `/*`) will match automatic browser requests like `/favicon.ico`."
+      }
+    ]
+  },
+  {
+    "id": "q42",
+    "question": "Does a custom log level on a route also apply to fastify.log?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "*Remember that the custom log level applies only to routes, not to the global\nFastify Logger, accessible with `fastify.log`.*"
+      }
+    ]
+  },
+  {
+    "id": "q43",
+    "question": "Which version does Fastify choose if multiple versions match the Accept-Version header?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "If multiple versions with the same major or minor are declared, Fastify will\nalways choose the highest compatible with the `Accept-Version` header value."
+      }
+    ]
+  },
+  {
+    "id": "q44",
+    "question": "What is the biggest upload the server takes if I change nothing?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "+ Default: `1048576` (1MiB)"
+      },
+      {
+        "source": "corpus/fastify/Routes.md",
+        "quote": "Defaults to `1048576` (1 MiB)."
+      }
+    ]
+  },
+  {
+    "id": "q45",
+    "question": "Why is hop-count trust disabled in trustProxy?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "Hop-count-only trust is disabled because it cannot validate the\n  immediate peer and lets direct clients spoof `X-Forwarded-*` values."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "Custom trust\n> functions must validate the `address` argument; hop-count-only checks such as\n> `hop < 1` are unsafe when the Fastify origin can be reached directly."
+      }
+    ]
+  },
+  {
+    "id": "q46",
+    "question": "How many characters can a route parameter have by default?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "You can set a custom length for parameters in parametric (standard, regex, and\nmulti) routes by using `maxParamLength` option; the default value is 100\ncharacters."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "+ Default: `100`"
+      }
+    ]
+  },
+  {
+    "id": "q47",
+    "question": "The app answers on my laptop, but nobody can reach it inside a pod. What should it bind to?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "When deploying to a Docker, and potentially other, containers, it is advisable\nto listen on `0.0.0.0` because they do not default to exposing mapped ports to\n`localhost`:"
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "If listening on any available interface is\ndesired, then specifying `0.0.0.0` for the address will listen on all IPv4\naddresses."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "fastify.listen({ port: 3000, host: '0.0.0.0' }, (err, address) => {"
+      }
+    ]
+  },
+  {
+    "id": "q48",
+    "question": "Does setErrorHandler catch exceptions thrown in an onResponse hook?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "`setErrorHandler` will ***not*** catch:\n- exceptions thrown in an `onResponse` hook because the response has already been\n  sent to the client."
+      }
+    ]
+  },
+  {
+    "id": "q49",
+    "question": "Is there a way to have the server shut down by itself at the end of a block of code?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "It's commonly used alongside the `using` TypeScript keyword to ensure that\nresources are cleaned up when the Fastify instance is closed."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "  await using app = fastify();"
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "In the above example, Fastify is closed automatically after the test finishes."
+      }
+    ]
+  },
+  {
+    "id": "q50",
+    "question": "Do the types of a type provider propagate globally?",
+    "set": "practice",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Type-Providers.md",
+        "quote": "The provider types don't propagate globally."
+      },
+      {
+        "source": "corpus/fastify/Type-Providers.md",
+        "quote": "It is important to note that since the types do not propagate globally, it is\ncurrently not possible to avoid multiple registrations on routes when dealing\nwith several scopes, as shown below:"
+      },
+      {
+        "source": "corpus/fastify/Type-Providers.md",
+        "quote": "    // In a new scope, call `withTypeProvider` again to ensure it works"
+      }
+    ]
+  },
+  {
+    "id": "q51",
+    "question": "I put my query definition in a constant above the `app.get` call, and `request.query` became `unknown`. How do I fix it?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Type-Providers.md",
+        "quote": "If the schema is moved into\na separate variable, use `as const`:"
+      },
+      {
+        "source": "corpus/fastify/Type-Providers.md",
+        "quote": "Without `as const`, TypeScript may widen schema values such as `type: 'object'`\nto `type: string`, which prevents `json-schema-to-ts` from inferring the route\ntypes."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "But be aware of\nmaking it *const* like explained in the docs of the module."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "} as const; // don't forget to use const !"
+      }
+    ]
+  },
+  {
+    "id": "q52",
+    "question": "Which target in tsconfig.json avoids the FastifyDeprecation warning?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "Set `target` property in `tsconfig.json` to `es2017` or greater to avoid\n> [FastifyDeprecation](https://github.com/fastify/fastify/issues/3284) warning."
+      }
+    ]
+  },
+  {
+    "id": "q53",
+    "question": "Can my editor suggest method names in a plain .js project?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "Vanilla JavaScript can use the published types to provide code completion (e.g.\n[Intellisense](https://code.visualstudio.com/docs/editing/intellisense)) by\nfollowing the [TypeScript JSDoc\nReference](https://www.typescriptlang.org/docs/handbook/jsdoc-supported-types.html)."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "/**  @type {import('fastify').FastifyPluginAsync<{ optionA: boolean, optionB: string }>} */"
+      }
+    ]
+  },
+  {
+    "id": "q54",
+    "question": "Why do I get `any` everywhere when I pull in Fastify in the old CommonJS style?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "- This syntax is valid and will import fastify as expected; however, types\n     will **not** be resolved"
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "Note that using `require` will not load the type definitions properly and may\ncause type errors."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "In TypeScript it is\nrecommended to use the `import/from` syntax instead so types can be resolved."
+      }
+    ]
+  },
+  {
+    "id": "q55",
+    "question": "Why should I not access a database during validation?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "Accessing databases during\n> validation may lead to Denial of Service attacks."
+      }
+    ]
+  },
+  {
+    "id": "q56",
+    "question": "One field can hold a number or be empty. The client sends a zero, but my handler sees it as empty. Why?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "For example, a value of `0` or `false` may be\ncoerced to `null` because Ajv evaluates `anyOf` schemas in order and applies\ntype coercion during matching."
+      },
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "This means the `{ \"type\": \"null\" }` branch can\nmatch before the intended type:"
+      }
+    ]
+  },
+  {
+    "id": "q57",
+    "question": "Why is allErrors set to false in the default Ajv configuration?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "  // Explicitly set allErrors to `false`.\n  // When set to `true`, a DoS attack is possible."
+      },
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "      // ⚠ Warning: Enabling this option may lead to this security issue https://www.cvedetails.com/cve/CVE-2020-8192/"
+      }
+    ]
+  },
+  {
+    "id": "q58",
+    "question": "How can I make sure that a password hash is never returned by mistake?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "Using\nan output schema can drastically increase throughput and help prevent accidental\ndisclosure of sensitive information."
+      }
+    ]
+  },
+  {
+    "id": "q59",
+    "question": "How do I disable one specific Fastify warning?",
+    "set": "held-out",
+    "wording": "same",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Warnings.md",
+        "quote": "- Pass `--disable-warning=FSTWRN004` to disable a specific warning"
+      }
+    ]
+  },
+  {
+    "id": "q60",
+    "question": "Node tells me at startup that I use something outdated. How do I find the line in my project?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": [
+      {
+        "source": "corpus/fastify/Warnings.md",
+        "quote": "When\nencountering such a warning, it is highly recommended to determine the cause\nusing the [`--trace-warnings`](https://nodejs.org/api/cli.html#trace-warnings)\nand [`--trace-deprecation`](https://nodejs.org/api/cli.html#trace-deprecation)\nflags."
+      },
+      {
+        "source": "corpus/fastify/Warnings.md",
+        "quote": "These produce stack traces pointing to where the issue occurs in the\napplication's code."
+      }
+    ]
+  },
+  {
+    "id": "q61",
+    "question": "How do I deploy a Fastify app to AWS Lambda?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q62",
+    "question": "How do I limit the number of requests per minute from one IP address?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q63",
+    "question": "How do I set the maximum number of files in a multipart upload?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q64",
+    "question": "How do I add a WebSocket endpoint?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q65",
+    "question": "How do I connect my Fastify app to MongoDB?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q66",
+    "question": "How do I protect my forms against CSRF?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q67",
+    "question": "How do I sign a JWT and check it on each request?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q68",
+    "question": "How do I create a Swagger page from my route schemas?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q69",
+    "question": "What does an nginx config for three Fastify servers look like?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q70",
+    "question": "How much CPU and memory should one instance have in production?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q71",
+    "question": "How do I turn on gzip or Brotli for responses?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q72",
+    "question": "How do I render pages with EJS?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q73",
+    "question": "Can Fastify load all route files from a folder automatically?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q74",
+    "question": "How do I keep user sessions in Redis?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q75",
+    "question": "Is there a tool that updates my code from Fastify v3 to v4 for me?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q76",
+    "question": "How do I write my route schemas with fluent-json-schema?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q77",
+    "question": "Is there a command that creates a starter Fastify project for me?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q78",
+    "question": "Which package adds a Prometheus metrics page to Fastify?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q79",
+    "question": "How do I add a GraphQL endpoint to Fastify?",
+    "set": "practice",
+    "wording": "different",
+    "accepted": []
+  },
+  {
+    "id": "q80",
+    "question": "Does Fastify support HTTP/3?",
+    "set": "held-out",
+    "wording": "different",
+    "accepted": []
+  }
+]

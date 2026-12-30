@@ -126,7 +126,8 @@ The first one is rare with vector search, which always returns the nearest passa
 | Practice | 20 | 5 | Choose settings and try the prompt |
 | Held out | 40 | 15 | Measured once, reported |
 
-- An agent that sees only the documents writes the questions. A second agent checks every label. The owner reads all of them.
+- An agent that sees only the documents writes the questions. A second agent checks every label. The plan was that the owner
+  reads all of them too; on 2026-12-30 the owner decided not to, and the documentation says so.
 - Each answerable question has one or more exact quotes that answer it. The label is a quote, not a passage number, so it stays
   correct when the splitting changes.
 - About half use other words than the document ("biggest upload" for `bodyLimit`). Each question says if its wording is `same` or `different`,

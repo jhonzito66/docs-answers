@@ -1,0 +1,68 @@
+# Evaluation
+
+[questions.json](questions.json) has 80 questions about the [Fastify reference pages](../corpus/fastify/SOURCE.md). They measure how often the
+search finds the right passage. They were written before any search code.
+
+**Who wrote them:** an AI agent (Claude), which saw only the documents. **Checked by:** a second agent,
+which answered each question before it looked at the quotes. No label was wrong. Before any search existed, 8 questions got a clearer text
+and 9 got better or more quotes. **Read by the owner:** no. The owner decided
+not to read them, so no person has checked the questions or their labels.
+
+## The questions
+
+| Group | With an answer | Without an answer | Use |
+|---|---|---|---|
+| `practice` | 20 (6 `same`, 14 `different`) | 5 | Choose settings |
+| `held-out` | 40 (24 `same`, 16 `different`) | 15 | Measured once, reported |
+
+- `accepted` lists the exact quotes that answer the question, with their file. One of them is enough. If a quote occurs more than once
+  in its file, each place counts.
+- An empty `accepted` means that the documents have no answer.
+- `wording` is `same` if the question uses the main words of its quotes, and `different` if it does not. Questions without an answer
+  have no quote. They always say `different`, and this means nothing for them.
+
+## Writing rules
+
+1. The quote comes first, then the question.
+2. Every one of the 20 files has at least one question, and long files have more. The quotes come from different parts of a file.
+3. Half of the questions with an answer use other words than the document.
+4. A question asks one thing, in the way a developer asks it. No tricks.
+5. One quote is enough to answer. A quote is short: a sentence, a table row or a code line, with the exact characters of the file.
+6. Other quotes that also answer the question are listed too, also from other files.
+7. Questions without an answer are about real Fastify topics. Each topic was searched in all files with several words.
+
+**Groups.** They were chosen after all questions were written, by a fixed seed. For each question, take the SHA-256 of
+`docs-answers-2026-12-29:<id>`, for example `docs-answers-2026-12-29:q01`, and sort by it. The first 20 questions with an answer and the
+first 5 without one are `practice`. This was the first and only draw. It put more `different` questions in practice than in held-out. The
+draw was not repeated, because choosing a draw is also choosing by hand.
+
+## What is measured
+
+Only questions with an answer count here.
+
+- **Recall@5**: the share of questions with an accepted passage in the first five results. A passage counts only if it has a whole
+  accepted quote.
+- **MRR@10**: the average of 1 divided by the position of the first accepted passage. It is 0 if none is in the first ten.
+
+## The decision rule
+
+It was fixed before the first measurement:
+
+1. Start with full text search, the simplest.
+2. Vector search replaces it only if it wins clearly on the held-out questions.
+3. Hybrid search must then beat that winner in the same way.
+
+"Clearly" means p < 0.05 in an exact two-sided sign test. The test uses only the questions where one search has a right passage in the first
+five and the other does not. 6 wins and 0 losses is enough. 7 wins and 1 loss is not.
+
+No question, label or setting changes after a held-out result is seen. If a label is wrong, the numbers before and after are both
+reported.
+
+## What this set cannot prove
+
+- **Small differences are noise.** If 32 of 40 questions are found, the 95% interval is about 65% to 90%. The two wording groups are even smaller.
+- It is about one set of documents, in English, for developers. It says nothing about other documents.
+- AI agents wrote and checked the questions, and no person did. Real people may ask in other ways, and may ask about other things.
+- Another passage may answer a question and not be listed. The search then gets no point for it.
+- Most questions without an answer are about add-on packages or deployment. Questions that almost have an answer are harder, and are rare here.
+- It does not measure whether a written answer is correct. It measures only whether the passage was found.

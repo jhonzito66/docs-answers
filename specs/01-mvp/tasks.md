@@ -20,7 +20,7 @@ tasks do not touch the lockfile. `docs/ai-workflow.md` changes only in T01, T08 
 - **Files:** `corpus/fastify/*`, `evaluation/questions.json`, `evaluation/README.md`, `THIRD_PARTY.md`, `server/test/unit/questions.test.ts`
 - **What:** The 20 pages, unchanged, with licence, version and address. The 80 questions, written as the plan says. `evaluation/README.md` has the
   writing rules, both metrics and the decision rule. A second agent checks all labels.
-- **Done when:** A test proves the counts of each group, unique ids, and that every quote is in its file (first part of AC22). The owner has read the questions and says so on the PR. It is merged before T07 starts.
+- **Done when:** A test proves the counts of each group, unique ids, and that every quote is in its file (first part of AC22). `evaluation/README.md` says who checked the questions. It is merged before T07 starts.
 - **Depends on:** T01, Q1 and Q5
 
 ## Phase 1: Search
