@@ -5,6 +5,7 @@ import fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import pg from 'pg'
 import { documentRoutes, type DocumentDeps } from './documents.ts'
 import { errorSchema, healthSchema, HttpError, limits, metaSchema, type Meta } from './schema.ts'
+import { DEFAULT_SEARCH, searchRoutes } from './search.ts'
 
 export type Deps = DocumentDeps & { mode: Meta['mode'] }
 
@@ -23,7 +24,7 @@ function sendError(error: Error & { statusCode?: number; code?: string; validati
 
   if (error instanceof HttpError) return send(error.statusCode, error.code, error.message, error.details)
   if (error.validation) return send(400, 'invalid_request', error.message)
-  if (error.statusCode === 413) return send(413, 'text_too_large', `A document can have at most ${limits.documentBytes / 1000} KB.`)
+  if (error.statusCode === 413) return send(413, 'text_too_large', `This request is too large. A document can have at most ${limits.documentBytes / 1000} KB.`)
   // Fastify's own errors, such as a body that is not JSON.
   if (error.statusCode && error.statusCode < 500) return send(error.statusCode, 'bad_request', error.message)
   request.log.error({ err: error }, 'Request failed')
@@ -46,7 +47,7 @@ const systemRoutes: FastifyPluginAsyncTypebox<Deps> = async (app, { pool, mode }
 
   app.get('/meta', {
     schema: { summary: 'How this copy is set up, and its limits', response: { 200: metaSchema } },
-  }, async () => ({ mode, limits }))
+  }, async () => ({ mode, defaultSearch: DEFAULT_SEARCH, limits }))
 
   app.get('/openapi.json', { schema: { summary: 'This description of the API' } }, async () => app.swagger())
 }
@@ -129,5 +130,6 @@ export function createApp(deps: Deps, log?: { write(line: string): void }) {
   })
   app.register(systemRoutes, { ...deps, prefix: '/api/v1' })
   app.register(documentRoutes, { ...deps, prefix: '/api/v1' })
+  app.register(searchRoutes, { ...deps, prefix: '/api/v1' })
   return app
 }

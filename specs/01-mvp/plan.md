@@ -230,7 +230,7 @@ JSON everywhere. Errors: `{ error: { code, message, details? } }`.
 | 5 | `GET /api/v1/documents/:id` | With text and version | 404 |
 | 6 | `PUT /api/v1/documents/:id` | `{ version, title, format, text }` | 404, 409 `stale_version`, 409 `already_added` |
 | 7 | `DELETE /api/v1/documents/:id` | 204 | 404 |
-| 8 | `POST /api/v1/search` | `{ question, mode?, limit? }`; limit 1 to 20, default 5 | 400 |
+| 8 | `POST /api/v1/search` | `{ question, mode?, limit? }`; limit 1 to 20, default 5 | 400, 503 on the time limit |
 | 9 | `POST /api/v1/answers` | `{ question }` | See the table above |
 | 10 | `GET /api/v1/openapi.json`, `GET /docs` | The contract and a page to try it | |
 
