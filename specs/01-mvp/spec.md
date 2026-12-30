@@ -181,7 +181,9 @@ numbers are about one set of documents in one language, with questions written b
 - **Hidden instructions in a document.** The design assumes that they can fool the model. It has no tools, no secrets and no access to
   other documents. The worst result is a false sentence beside a real quote. The server still checks every citation.
 - A hostile document can also fill itself with search words to appear first. This is not prevented. Its title is always shown.
-- Documents and answers are shown as plain text. No HTML, no rendered Markdown, no automatic links or images.
+- Documents and answers are inserted into the page only as text, so HTML in them never runs. The Markdown of a document is read for its structure
+  (headings, lists, tables, code) and then shown with text nodes. Its HTML tags are left out, no image loads, and a link is only its text: it cannot be
+  clicked. An answer is plain text. (Changed with the design on 2026-12-30. Before, raw Markdown was shown.)
 - **Other websites.** Requests that change data or cost money are refused if they come from another website. Requests that name another host are
   refused too, because a hostile domain can point to this computer. No CORS header is sent. A question is never taken from the page address,
   so a link cannot start a paid call.
@@ -214,7 +216,7 @@ One page: question, answer, passages, documents. What makes it good:
 - The document is readable text, not a preview box. The marked quote has its context above and below.
 - Plain words. No robot, no chat bubbles, no confidence percentage.
 
-The visual direction is its own task (T11). The owner approves it before the screen is built.
+The visual direction is in [design.md](design.md). The owner chose it on 2026-12-30 from three.
 
 ## Out of scope
 
