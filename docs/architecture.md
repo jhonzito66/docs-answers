@@ -37,7 +37,7 @@ flowchart TB
    characters. A passage is a start and an end in the stored text. The slow work comes first; then the document and all its passages are
    [written in one transaction](../server/src/documents.ts#L108).
 2. **Search.** [One SQL statement](../server/src/search.ts#L28) does full text, vector or hybrid search. Full text is the default:
-   see [ADR 3](decisions/003-which-search.md). If it finds nothing, the result is "I don't know", and
+   see [ADR 3](decisions/003-which-search.md). If it finds nothing, the result is `not_found`, and
    [no model is called](../server/test/db/answers.test.ts#L210).
 3. **Without a model** (`passages` mode), the passages are the result. Live mode needs `ANSWERS=live` and a key; a key alone
    [changes nothing](../server/test/unit/config.test.ts#L10).
