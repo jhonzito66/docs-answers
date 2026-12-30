@@ -853,7 +853,7 @@
     "/api/v1/search": {
       "post": {
         "summary": "Find the passages that fit a question",
-        "description": "Without `mode`, it uses `defaultSearch` of `/api/v1/meta`. The best passage comes first, and equal ones always come in the same order. `full_text` finds passages with at least one word of the question, not counting words like \"what\" or \"the\"; if there is none, `passages` is empty. `vector` compares the meaning and always finds something, also when no passage fits. `hybrid` joins the first 20 of both. Search works in English. Errors: 400 `invalid_request`, `blank_question`, `nul_character`, `not_utf8`, `bad_request` (not JSON); 413 `text_too_large`; 415 `bad_request` (another content type).",
+        "description": "Without `mode`, it uses `defaultSearch` of `/api/v1/meta`. The best passage comes first, and equal ones always come in the same order. `full_text` finds passages with at least one word of the question, not counting words like \"what\" or \"the\"; if there is none, `passages` is empty. `vector` compares the meaning and always finds something, also when no passage fits. `hybrid` joins the first 20 of both. Search works in English. Errors: 400 `invalid_request`, `blank_question`, `nul_character`, `not_utf8`, `bad_request` (not JSON); 413 `text_too_large`; 415 `bad_request` (another content type); 503 `search_timeout`.",
         "requestBody": {
           "required": true,
           "content": {

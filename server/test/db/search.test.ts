@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 import { createApp } from '../../src/app.ts'
+import { createPool } from '../../src/db.ts'
 import type { Embedder } from '../../src/embedder.ts'
 import type { DocumentSummary, FoundPassage, SearchMode } from '../../src/schema.ts'
 import { testDatabase } from './helpers.ts'
@@ -100,7 +101,9 @@ test('hybrid is the sum of 1 / (60 + position) over the first 20 of each list', 
   assert.ok(scores.size > 20 && scores.size < 40, 'Some passages are in both lists, some in one')
   // The ids grow with the start, in one document.
   const expected = [...scores].sort(([a, x], [b, y]) => (Math.abs(x - y) < 1e-12 ? a - b : y - x)).map(([start]) => start)
-  assert.deepEqual((await find(question, 'hybrid', 20)).map(({ start }) => start), expected.slice(0, 20))
+  for (const limit of [1, 3, 5, 20]) {
+    assert.deepEqual((await find(question, 'hybrid', limit)).map(({ start }) => start), expected.slice(0, limit), `limit ${limit}`)
+  }
 })
 
 test('equal scores come in the order of the ids, as numbers, wherever the rows are stored', async () => {
@@ -185,6 +188,23 @@ test('nothing to find is an empty list, not an error', async () => {
     // The nearest passage always exists.
     assert.equal((await find(question, 'vector')).length, 1)
     assert.equal((await find(question, 'hybrid')).length, 1)
+  }
+})
+
+test('a search over the time limit says what to do', async () => {
+  const hurried = createPool(process.env.TEST_DATABASE_URL!, { statement_timeout: 100 })
+  const hurriedApp = createApp({ pool: hurried, embedder, mode: 'passages' })
+  const blocker = await pool.connect()
+  try {
+    await blocker.query('BEGIN; LOCK TABLE passages')
+    const response = await hurriedApp.inject({ method: 'POST', url: '/api/v1/search', payload: { question: 'size' }, headers: { host: 'localhost:3200' } })
+    assert.equal(response.statusCode, 503)
+    assert.equal(response.json().error.code, 'search_timeout')
+  } finally {
+    await blocker.query('ROLLBACK')
+    blocker.release()
+    await hurriedApp.close()
+    await hurried.end()
   }
 })
 

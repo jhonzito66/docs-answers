@@ -42,7 +42,11 @@ export async function search({ pool, embedder }: DocumentDeps, question: string,
      FROM best JOIN passages p USING (id) JOIN documents d ON d.id = p.document_id
      ORDER BY best.score DESC, p.id`,
     values,
-  )
+  ).catch((error: { code?: string }) => {
+    // The time limit of db.ts. Only a full library and a long question of common words, many at once, come near it.
+    if (error.code === '57014') throw new HttpError(503, 'search_timeout', 'The search took too long. Ask a shorter question.')
+    throw error
+  })
   return rows
 }
 
@@ -55,7 +59,7 @@ export const searchRoutes: FastifyPluginAsyncTypebox<DocumentDeps> = async (app,
         'or "the"; if there is none, `passages` is empty. `vector` compares the meaning and always finds something, also when no ' +
         'passage fits. `hybrid` joins the first ' +
         `${limits.foundPassages} of both. Search works in English. Errors: 400 \`invalid_request\`, \`blank_question\`, ` +
-        '`nul_character`, `not_utf8`, `bad_request` (not JSON); 413 `text_too_large`; 415 `bad_request` (another content type).',
+        '`nul_character`, `not_utf8`, `bad_request` (not JSON); 413 `text_too_large`; 415 `bad_request` (another content type); 503 `search_timeout`.',
       body: searchInputSchema,
       response: { 200: searchResultSchema, '4xx': errorSchema, '5xx': errorSchema },
     },

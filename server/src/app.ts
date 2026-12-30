@@ -24,7 +24,7 @@ function sendError(error: Error & { statusCode?: number; code?: string; validati
 
   if (error instanceof HttpError) return send(error.statusCode, error.code, error.message, error.details)
   if (error.validation) return send(400, 'invalid_request', error.message)
-  if (error.statusCode === 413) return send(413, 'text_too_large', `A document can have at most ${limits.documentBytes / 1000} KB.`)
+  if (error.statusCode === 413) return send(413, 'text_too_large', `This request is too large. A document can have at most ${limits.documentBytes / 1000} KB.`)
   // Fastify's own errors, such as a body that is not JSON.
   if (error.statusCode && error.statusCode < 500) return send(error.statusCode, 'bad_request', error.message)
   request.log.error({ err: error }, 'Request failed')
