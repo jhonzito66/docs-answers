@@ -85,8 +85,8 @@ test('of a repeated quote, the place that the API names is taken, however it cou
     assert.equal(emoji.slice(at, at + 4), 'Yes.')
     assert.deepEqual(places(emoji, point('Yes.', at)), [[at, 'Yes.']], 'counted as in JavaScript')
   }
-  const wide = '😀😀😀😀😀 cafe\u0301. Yes, and no. Yes.'
-  for (const at of [18, 31]) assert.deepEqual(places(wide, point('Yes', at - 5)), [[at, 'Yes']], 'counted as whole characters')
+  const close = '😀😀😀😀😀 Yes Yes Yes'
+  for (const at of [11, 15, 19]) assert.deepEqual(places(close, point('Yes', at - 5)), [[at, 'Yes']], 'counted as whole characters')
 })
 
 test('the same place twice is one citation, and two passages with the same text are two', () => {

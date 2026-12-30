@@ -226,6 +226,10 @@ test('one paid call at a time, and the next one may start after it', { timeout: 
   assert.deepEqual(await failure(), [502, 'provider_failed'])
   assert.deepEqual(await failure(), [502, 'provider_failed'], 'a failed call does not block the next one')
 
+  const broken = createApp({ pool, embedder, mode: 'live', claude: { model: 'x', ask: () => Promise.reject(new Error('a bug')) } })
+  for (let i = 0; i < 2; i++) assert.deepEqual(await failure('limit', broken), [500, 'internal'])
+  await broken.close()
+
   // At the same moment, before any of them has reached the API.
   requests = 0
   const held = heldCall()
