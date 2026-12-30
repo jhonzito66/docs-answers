@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox'
 import type { DocumentDeps } from './documents.ts'
 import { errorSchema, HttpError, limits, searchInputSchema, searchResultSchema, type FoundPassage, type SearchMode } from './schema.ts'
 
-/** The evaluation decides if this changes. */
+/** Kept by the rule and the held-out result in evaluation/README.md: no other search won clearly. */
 export const DEFAULT_SEARCH: SearchMode = 'full_text'
 
 /** Saved in every result file of the evaluation. 1 in ts_rank_cd divides the score by 1 + the logarithm of the length. */
