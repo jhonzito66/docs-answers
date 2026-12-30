@@ -1,0 +1,13 @@
+# Only what the build needs. A new file in the repository stays out unless it is named here.
+*
+!package.json
+!package-lock.json
+!corpus
+!evaluation
+!server
+!web
+**/node_modules
+**/dist
+**/.env*
+server/models
+server/test
