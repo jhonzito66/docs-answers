@@ -28,7 +28,7 @@ export const answerRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, d
   app.post('/answers', {
     schema: {
       summary: 'Answer a question from the documents',
-      description: `Searches as \`/api/v1/search\` does without \`mode\`, and takes at most ${limits.answerPassages} passages. In \`live\` mode, a model then ` +
+      description: `Searches as \`/api/v1/search\` does, with the same \`mode\`, and takes the best ${limits.answerPassages} passages. In \`live\` mode, a model then ` +
         'writes an answer from them: **this is a paid call**, also if the caller does not wait for the answer. It can take a minute.\n\n' +
         '`status` is one of:\n' +
         '- `answered`: `parts` is the answer. Every quote in `citations` was found in the stored document, but nobody checked that it ' +
@@ -44,8 +44,8 @@ export const answerRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, d
       body: answerInputSchema,
       response: { 200: answerSchema, '4xx': errorSchema, '5xx': errorSchema },
     },
-  }, async ({ body: { question }, log }) => {
-    const passages = await search(deps, question, DEFAULT_SEARCH, limits.answerPassages)
+  }, async ({ body: { question, mode = DEFAULT_SEARCH }, log }) => {
+    const passages = await search(deps, question, mode, limits.answerPassages)
     const nothing = { parts: [], citations: [], passages }
     if (!passages.length) return { status: 'not_found' as const, reason: 'no_match' as const, ...nothing }
     if (deps.mode === 'passages') return { status: 'passages_only' as const, ...nothing }

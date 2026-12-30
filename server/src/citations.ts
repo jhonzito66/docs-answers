@@ -17,16 +17,16 @@ export function checkAnswer({ stopReason, parts }: Pick<ModelAnswer, 'stopReason
   if (stopReason === 'max_tokens' || stopReason === 'model_context_window_exceeded') return { status: 'refused', code: 'answer_cut_off' }
   if (stopReason !== 'end_turn') return { status: 'refused', code: 'provider_failed' }
 
-  // The parts are joined because the API may cut the text anywhere. The backslashes are Markdown.
-  if (/NOT\\?_IN\\?_PASSAGES/i.test(parts.map(({ text }) => text).join(''))) return { status: 'not_found', reason: 'not_in_passages' }
+  const whole = parts.map(({ text }) => text).join('')
+  // Searched in the whole text because the API may cut it anywhere. The backslashes are Markdown.
+  if (/NOT\\?_IN\\?_PASSAGES/i.test(whole)) return { status: 'not_found', reason: 'not_in_passages' }
 
   const citations: Answer['citations'] = []
-  const checkedParts: Answer['parts'] = []
-  for (const { text, citations: pointers } of parts) {
-    if (!text) continue
+  const sentences: Answer['parts'] = []
+  let sentenceStart = 0
+  for (const text of splitSentences(whole)) {
     const numbers = new Set<number>()
-    // A citation of nothing but space supports no statement.
-    for (const pointer of text.trim() ? pointers : []) {
+    for (const pointer of pointersWithin(parts, sentenceStart, sentenceStart + text.length)) {
       const passage = passages[pointer.passage]
       const place = passage && findQuote(passage.text, pointer.citedText, pointer.start)
       if (!place) continue
@@ -41,9 +41,28 @@ export function checkAnswer({ stopReason, parts }: Pick<ModelAnswer, 'stopReason
       }
       numbers.add(known.number)
     }
-    checkedParts.push({ text, citations: [...numbers] })
+    sentences.push({ text, citations: [...numbers] })
+    sentenceStart += text.length
   }
-  return citations.length ? { status: 'answered', parts: checkedParts, citations } : { status: 'not_found', reason: 'no_verified_citation' }
+  return citations.length ? { status: 'answered', parts: sentences, citations } : { status: 'not_found', reason: 'no_verified_citation' }
+}
+
+/**
+ * Cuts after each sentence and each line. The API cuts in the middle of a sentence, around what it cites, and such a piece
+ * would look like a statement without a source. In doubt this cuts too often: two sentences left together would give the
+ * source of one to the other. It does not cut after "e.g.", "i.e." and the number of a list item.
+ */
+const splitSentences = (text: string) =>
+  text.split(/(?=\S)(?<=\S\s*)(?<=(?:[.!?]["'”’)\]*_`]*\s|\n)\s*)(?<!(?:\b(?:e\.g|i\.e)|^\s*\d+)\.\s+)/im)
+
+/** The citations of each part that has a word between the two places. A space or a sign there is no statement. */
+function pointersWithin(parts: ModelAnswer['parts'], start: number, end: number) {
+  let at = 0
+  return parts.flatMap(({ text, citations }) => {
+    const shared = text.slice(Math.max(start - at, 0), Math.max(end - at, 0))
+    at += text.length
+    return /[\p{L}\p{N}]/u.test(shared) ? citations : []
+  })
 }
 
 /**

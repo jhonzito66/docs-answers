@@ -102,15 +102,18 @@ export const foundPassageSchema = Type.Object({
 })
 export const searchResultSchema = Type.Object({ passages: Type.Array(foundPassageSchema) })
 
-export const answerInputSchema = Type.Object({ question: searchInputSchema.properties.question }, { additionalProperties: false })
+export const answerInputSchema = Type.Object({
+  question: searchInputSchema.properties.question,
+  mode: searchInputSchema.properties.mode,
+}, { additionalProperties: false })
 const { documentId, version, title, heading, start, end } = foundPassageSchema.properties
 export const answerSchema = Type.Object({
   status: Type.Enum(['answered', 'not_found', 'passages_only']),
   reason: Type.Optional(Type.Enum(['no_match', 'not_in_passages', 'no_verified_citation'], { description: 'Only with `not_found`' })),
   parts: Type.Array(Type.Object({
     text: Type.String({ description: 'Written by the model. Show it as text, never as HTML or Markdown.' }),
-    citations: Type.Array(Type.Integer(), { description: '`number` of each citation. Empty: no source.' }),
-  }), { description: 'The answer, in order. Empty unless `answered`.' }),
+    citations: Type.Array(Type.Integer(), { description: '`number` of each citation of any piece of this sentence. Empty: no source.' }),
+  }), { description: 'The answer, one sentence or line in each part, in order. Joined, they are the whole text. Empty unless `answered`.' }),
   citations: Type.Array(Type.Object({
     number: Type.Integer({ description: 'From 1, in the order of the answer' }),
     documentId, version, title, heading, start, end,

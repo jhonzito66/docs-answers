@@ -22,9 +22,13 @@ mock.method(Socket.prototype, 'connect', function (this: Socket, ...args: any[])
 })
 
 const pool = await testDatabase()
+let questionsEmbedded = 0
 const embedder: Embedder = {
   embedPassages: async (texts) => texts.map(() => Array(384).fill(1)),
-  embedQuestion: () => Promise.reject(new Error('The default search needs no model')),
+  embedQuestion: async () => {
+    questionsEmbedded++
+    return Array(384).fill(1)
+  },
 }
 
 /** The real SDK with this in place of the API. It gets the body of the request. */
@@ -88,7 +92,7 @@ test('an answer with checked citations, from the best five passages', async () =
   let sent: any
   reply = (body) => {
     sent = body
-    return message([say('It is 1 MB', cite('The limit 😀 is 1 MB. ', 10)), say(', I think.')])
+    return message([say('It is 1 MB', cite('The limit 😀 is 1 MB. ', 10)), say('. I think.')])
   }
   const result = await answer('Which limit has the server?')
   const quote = 'The limit 😀 is 1 MB.'
@@ -96,7 +100,7 @@ test('an answer with checked citations, from the best five passages', async () =
   const { passages, ...rest } = result
   assert.deepEqual(rest, {
     status: 'answered',
-    parts: [{ text: 'It is 1 MB', citations: [1] }, { text: ', I think.', citations: [] }],
+    parts: [{ text: 'It is 1 MB. ', citations: [1] }, { text: 'I think.', citations: [] }],
     citations: [{ number: 1, documentId: id, version: 1, title: 'Options', heading: 'Server', start, end: start + quote.length, quote }],
     model: 'model-that-answered',
     origin: 'live',
@@ -106,6 +110,20 @@ test('an answer with checked citations, from the best five passages', async () =
   const content = sent.messages[0].content
   assert.deepEqual(content.slice(0, -1).map((block: any) => [block.title, block.source.data]), passages.map(({ title, text }) => [title, text]))
   assert.equal(content.at(-1).text, 'Which limit has the server?')
+})
+
+test('the request may choose the search, and without a choice it is the default one', async () => {
+  await add('The limit is 1 MB.')
+  reply = () => message([say('Claim', cite('The limit is 1 MB.'))])
+  const before = questionsEmbedded
+  assert.equal((await answer('tomato')).reason, 'no_match')
+  assert.equal(questionsEmbedded, before)
+  for (const mode of ['vector', 'hybrid']) {
+    const { body } = await call('POST', '/answers', { question: 'tomato', mode })
+    assert.deepEqual([body.status, body.passages.length], ['answered', 1], mode)
+  }
+  assert.equal((await call('POST', '/answers', { question: 'tomato', mode: 'full_text' })).body.reason, 'no_match')
+  assert.equal(questionsEmbedded, before + 2)
 })
 
 test('an answer without a checked citation, or with the marker, gives "not_found" without its text', async () => {
@@ -192,7 +210,7 @@ test('nothing to pay for: no passage, no question, another website or another ho
   assert.deepEqual(await failure(' '), [400, 'blank_question'])
   assert.deepEqual(await failure('limit\0'), [400, 'nul_character'])
   assert.deepEqual(await failure('x'.repeat(501)), [400, 'invalid_request'])
-  assert.deepEqual((await call('POST', '/answers', { question: 'limit', mode: 'vector' })).body.error.code, 'invalid_request')
+  assert.deepEqual((await call('POST', '/answers', { question: 'limit', mode: 'fulltext' })).body.error.code, 'invalid_request')
   const refused = async (headers: object) => (await call('POST', '/answers', { question: 'limit' }, app, headers)).body.error.code
   assert.equal(await refused({ origin: 'https://evil.example' }), 'cross_site')
   assert.equal(await refused({ host: 'evil.example' }), 'unknown_host')

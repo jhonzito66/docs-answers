@@ -26,20 +26,41 @@ function places(text: string, ...pointers: Pointer[]) {
 const unverified = { status: 'not_found', reason: 'no_verified_citation' }
 const marked = { status: 'not_found', reason: 'not_in_passages' }
 
-test('a checked answer keeps its parts, numbers its citations and says where each quote is', () => {
+test('a checked answer keeps its text, numbers its citations and says where each quote is', () => {
   const { passages, documents } = library('One. Two. ', 'Three.')
-  const answer = [said('So '), said('a', point('Two. ', 5)), said(' and '), said('b', point('Three.', 0, 1), point('Two.', 5)), said('.')]
+  const answer = [said('So '), said('a', point('Two. ', 5)), said(' and '), said('b', point('Three.', 0, 1), point('Two.', 5)), said('. Then'), said(' c.', point('Three.', 0, 1))]
   const quote = (i: number, number: number, text: string, at: number) => ({
     number, documentId: `doc-${i}`, version: 3, title: `Title ${i}`, heading: `Heading ${i}`, start: before.length + at, end: before.length + at + text.length, quote: text,
   })
   const checked = check(answer, { passages, documents })
   assert.deepEqual(checked, {
     status: 'answered',
-    parts: [{ text: 'So ', citations: [] }, { text: 'a', citations: [1] }, { text: ' and ', citations: [] }, { text: 'b', citations: [2, 1] }, { text: '.', citations: [] }],
+    parts: [{ text: 'So a and b. ', citations: [1, 2] }, { text: 'Then c.', citations: [2] }],
     citations: [quote(0, 1, 'Two.', 5), quote(1, 2, 'Three.', 0)],
   })
   assert.ok(checked.status === 'answered')
   for (const { documentId, start, end, quote } of checked.citations) assert.equal(documents.get(documentId)!.text.slice(start, end), quote)
+})
+
+test('a part is a whole sentence or line: pieces are joined, and a sentence without a source stays alone', () => {
+  const one = point('One.')
+  const split = (...parts: Part[]) => {
+    const checked = check(parts)
+    assert.ok(checked.status === 'answered', JSON.stringify(checked))
+    assert.equal(checked.parts.map(({ text }) => text).join(''), parts.map(({ text }) => text).join(''), 'no text is lost')
+    return checked.parts.map(({ text, citations }) => `${text.trim()}${citations.length ? ' [1]' : ''}`)
+  }
+  assert.deepEqual(split(said('By default, '), said('it is 1.5 MB', one), said(' for example.js'), said('. It can change.')),
+    ['By default, it is 1.5 MB for example.js. [1]', 'It can change.'])
+  // Wherever the cut is, the source of one sentence never moves to its neighbour.
+  assert.deepEqual(split(said('Invented.'), said(' Real', one), said('.')), ['Invented.', 'Real. [1]'])
+  assert.deepEqual(split(said('Invented'), said('. Real', one), said('. Invented.')), ['Invented.', 'Real. [1]', 'Invented.'])
+  assert.deepEqual(split(said('Invented `x'), said('`. Real', one), said('.')), ['Invented `x`.', 'Real. [1]'])
+  assert.deepEqual(split(said('Real. ', one), said('fastify is lower case. "Quoted." **Bold.** Is it? Yes! No')),
+    ['Real. [1]', 'fastify is lower case.', '"Quoted."', '**Bold.**', 'Is it?', 'Yes!', 'No'])
+  assert.deepEqual(split(said('Two. Sentences.', one), said(' Invented.')), ['Two. [1]', 'Sentences. [1]', 'Invented.'])
+  assert.deepEqual(split(said('\n\nReal', one), said('\n\n  invented line\n- '), said('item', one)), ['Real [1]', 'invented line', '- item [1]'])
+  assert.deepEqual(split(said('1. Use a hook, e.g. '), said('onRequest', one), said(', i.e. early.\n2. Invented.')), ['1. Use a hook, e.g. onRequest, i.e. early. [1]', '2. Invented.'])
 })
 
 test('the quote comes from the stored document, not from the model or the passage', () => {
@@ -106,7 +127,7 @@ test('the marker wins over any other text and over real citations', () => {
 })
 
 test('an answer without text or without a checked citation is not shown', () => {
-  for (const parts of [[], [said('')], [said('Claim')], [said('Claim', point('False.')), said('More')], [said('', point('One.'))], [said(' \n', point('One.'))]]) {
+  for (const parts of [[], [said('')], [said('Claim')], [said('Claim', point('False.')), said('More')], [said('', point('One.'))], [said(' \n', point('One.'))], [said('Claim'), said('.', point('One.'))]]) {
     assert.deepEqual(check(parts), unverified, JSON.stringify(parts))
   }
 })
