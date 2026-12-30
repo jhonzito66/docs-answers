@@ -3,7 +3,9 @@
 [questions.json](questions.json) has 80 questions about the [Fastify reference pages](../corpus/fastify/SOURCE.md). They measure how often the
 search finds the right passage. They were written before any search code.
 
-**Who wrote them:** an AI agent (Claude), which saw only the documents. **Read by the owner:** not yet.
+**Who wrote them:** an AI agent (Claude), which saw only the documents. **Checked by:** a second agent,
+which answered each question before it looked at the quotes. No label was wrong. Before any search existed, 8 questions got a clearer text
+and 9 got better or more quotes. **Read by the owner:** not yet.
 
 ## The questions
 
@@ -21,7 +23,7 @@ search finds the right passage. They were written before any search code.
 ## Writing rules
 
 1. The quote comes first, then the question.
-2. Every one of the 20 files has at least one question, and long files have more. The quotes come from all parts of a file.
+2. Every one of the 20 files has at least one question, and long files have more. The quotes come from different parts of a file.
 3. Half of the questions with an answer use other words than the document.
 4. A question asks one thing, in the way a developer asks it. No tricks.
 5. One quote is enough to answer. A quote is short: a sentence, a table row or a code line, with the exact characters of the file.
@@ -61,4 +63,5 @@ reported.
 - It is about one set of documents, in English, for developers. It says nothing about other documents.
 - An AI agent wrote the questions. Real people may ask in other ways, and may ask about other things.
 - Another passage may answer a question and not be listed. The search then gets no point for it.
+- Most questions without an answer are about add-on packages or deployment. Questions that almost have an answer are harder, and are rare here.
 - It does not measure whether a written answer is correct. It measures only whether the passage was found.

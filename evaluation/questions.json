@@ -13,7 +13,7 @@
   },
   {
     "id": "q02",
-    "question": "If both an exact name and a pattern fit the format of the incoming data, which of my handlers wins?",
+    "question": "I added two body readers: one for an exact format name and one for a pattern. Which one runs if both fit?",
     "set": "held-out",
     "wording": "different",
     "accepted": [
@@ -123,15 +123,23 @@
       },
       {
         "source": "corpus/fastify/Plugins.md",
-        "quote": "If `register` is used only to extend server functionality with\n[`decorate`](./Decorators.md), tell Fastify not to create a new scope."
-      },
-      {
-        "source": "corpus/fastify/Plugins.md",
         "quote": "- Use the [`fastify-plugin`](https://github.com/fastify/fastify-plugin) module"
       },
       {
         "source": "corpus/fastify/Plugins.md",
         "quote": "Using the `fastify-plugin` module is recommended, as it solves this problem and\nallows passing a version range of Fastify that the plugin will support:"
+      },
+      {
+        "source": "corpus/fastify/Encapsulation.md",
+        "quote": "childServer.register(fp(grandchildContext))"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "- Use the `'skip-override'` hidden property"
+      },
+      {
+        "source": "corpus/fastify/Plugins.md",
+        "quote": "If not using `fastify-plugin`, the `'skip-override'` hidden property can be used,"
       }
     ]
   },
@@ -152,6 +160,10 @@
       {
         "source": "corpus/fastify/Errors.md",
         "quote": "A database driver\n> error, for example, can leak schema details and query text:"
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "The default error handler serializes the error into a JSON body with the\n`statusCode`, `error`, and `message` properties"
       }
     ]
   },
@@ -164,6 +176,10 @@
       {
         "source": "corpus/fastify/Errors.md",
         "quote": "If a plugin's error handler re-throws an error that is not an instance of\n[Error](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Error),\nit will not propagate to the parent context error handler."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "replace `throw 'foo'` with `throw new Error('foo')` in the `/bad` route to\nensure errors propagate through the custom error handling chain as intended."
       }
     ]
   },
@@ -220,12 +236,16 @@
       {
         "source": "corpus/fastify/TypeScript.md",
         "quote": "The hook is NOT called if the payload is a string, a Buffer,\n> a stream, or null."
+      },
+      {
+        "source": "corpus/fastify/Errors.md",
+        "quote": "- objects are serialized, triggering the `preSerialization` lifecycle hook if\n    defined\n  - strings, buffers, and streams are sent to the client with appropriate headers\n    (no serialization)"
       }
     ]
   },
   {
     "id": "q15",
-    "question": "My login check answers with 401, but the route code still runs afterwards. What did I forget?",
+    "question": "My login check already refused the visitor, but the rest of my page logic still runs afterwards. What did I forget?",
     "set": "held-out",
     "wording": "different",
     "accepted": [
@@ -248,6 +268,18 @@
       {
         "source": "corpus/fastify/Hooks.md",
         "quote": "If you are sending a response without `await` on it, make sure to always `return\nreply`:"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "  return reply.code(401).send({ error: 'unauthorized' })"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "returning or awaiting it is what makes the hook wait\nfor that"
+      },
+      {
+        "source": "corpus/fastify/Hooks.md",
+        "quote": "The hook chain then sees a\nresponse that has not ended yet and continues into the route handler."
       }
     ]
   },
@@ -349,7 +381,7 @@
   },
   {
     "id": "q22",
-    "question": "What turns my returned data into text when the route describes no response format?",
+    "question": "My endpoint returns data, but I never described its shape. What turns it into text?",
     "set": "held-out",
     "wording": "different",
     "accepted": [
@@ -621,7 +653,7 @@
   },
   {
     "id": "q38",
-    "question": "Can I compare the address string to protect private pages?",
+    "question": "Is it safe to look at the path the client sent to decide who may open an admin page?",
     "set": "practice",
     "wording": "different",
     "accepted": [
@@ -744,6 +776,10 @@
       {
         "source": "corpus/fastify/Server.md",
         "quote": "You can set a custom length for parameters in parametric (standard, regex, and\nmulti) routes by using `maxParamLength` option; the default value is 100\ncharacters."
+      },
+      {
+        "source": "corpus/fastify/Server.md",
+        "quote": "+ Default: `100`"
       }
     ]
   },
@@ -775,7 +811,7 @@
     "accepted": [
       {
         "source": "corpus/fastify/Server.md",
-        "quote": "- exceptions thrown in an `onResponse` hook because the response has already been\n  sent to the client."
+        "quote": "`setErrorHandler` will ***not*** catch:\n- exceptions thrown in an `onResponse` hook because the response has already been\n  sent to the client."
       }
     ]
   },
@@ -821,7 +857,7 @@
   },
   {
     "id": "q51",
-    "question": "After I put my query definition in its own file, `request.query` became `unknown`. How do I fix it?",
+    "question": "I put my query definition in a constant above the `app.get` call, and `request.query` became `unknown`. How do I fix it?",
     "set": "held-out",
     "wording": "different",
     "accepted": [
@@ -884,6 +920,10 @@
       {
         "source": "corpus/fastify/TypeScript.md",
         "quote": "Note that using `require` will not load the type definitions properly and may\ncause type errors."
+      },
+      {
+        "source": "corpus/fastify/TypeScript.md",
+        "quote": "In TypeScript it is\nrecommended to use the `import/from` syntax instead so types can be resolved."
       }
     ]
   },
@@ -901,13 +941,17 @@
   },
   {
     "id": "q56",
-    "question": "The client sends a zero in an optional number field, but my handler gets nothing. Why?",
+    "question": "One field can hold a number or be empty. The client sends a zero, but my handler sees it as empty. Why?",
     "set": "practice",
     "wording": "different",
     "accepted": [
       {
         "source": "corpus/fastify/Validation-and-Serialization.md",
         "quote": "For example, a value of `0` or `false` may be\ncoerced to `null` because Ajv evaluates `anyOf` schemas in order and applies\ntype coercion during matching."
+      },
+      {
+        "source": "corpus/fastify/Validation-and-Serialization.md",
+        "quote": "This means the `{ \"type\": \"null\" }` branch can\nmatch before the intended type:"
       }
     ]
   },
@@ -953,7 +997,7 @@
   },
   {
     "id": "q60",
-    "question": "Node prints a notice about old usage at startup. How do I find the line in my project that triggers it?",
+    "question": "Node tells me at startup that I use something outdated. How do I find the line in my project?",
     "set": "held-out",
     "wording": "different",
     "accepted": [
@@ -1088,7 +1132,7 @@
   },
   {
     "id": "q78",
-    "question": "How do I export request counts and response times to Prometheus?",
+    "question": "Which package adds a Prometheus metrics page to Fastify?",
     "set": "practice",
     "wording": "different",
     "accepted": []
