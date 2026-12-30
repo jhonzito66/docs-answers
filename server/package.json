@@ -1,0 +1,23 @@
+{
+  "name": "@docs-answers/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "ls test/*/*.test.ts >/dev/null && node --test --test-concurrency=1 \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@fastify/static": "^11.0.0",
+    "@fastify/swagger": "^9.10.0",
+    "@fastify/swagger-ui": "^6.1.5",
+    "@fastify/type-provider-typebox": "^6.3.1",
+    "@huggingface/tokenizers": "^0.3.0",
+    "fastify": "^5.12.10",
+    "onnxruntime-node": "^1.31.1",
+    "pg": "^8.23.1",
+    "typebox": "^1.4.13"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1"
+  }
+}
