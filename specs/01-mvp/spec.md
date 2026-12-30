@@ -25,7 +25,7 @@ A small, finished web application and REST API where:
 6. one command measures how often the search finds the right passage, without a key.
 
 Success for this repository: a stranger runs one Docker command without a key, asks a question, sees the passage inside its
-document, and repeats the search measurement. The owner can explain every file in an interview.
+document, and repeats the search measurement.
 
 ## Users and context
 
@@ -287,5 +287,5 @@ Answered by the owner on 2026-12-29: "Yes to all". Each recommendation below is 
 | Q2 | May the build download the search model? | **Yes.** [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), MIT, 133 MB, from Hugging Face at a fixed version with a checksum. It runs on your computer without a key. Voyage, the hosted service named in Anthropic's docs, needs a second account and key |
 | Q3 | If plain full text search wins, do we keep vector search? | **Yes, as an option in the API and in the comparison, not as the default.** The README then says that the simpler search won. Removing it would make the comparison impossible to repeat |
 | Q4 | Will you do the paid run yourself, with `claude-opus-5-6`? | **Yes, with a $10 limit in the Claude Console.** Estimate: about $2 for all 80 questions, at most $9.60 (corrected in T10, from about $8). Sonnet 5.6 costs half. Without a run, the README shows only search numbers |
-| Q5 | Will you read the 80 questions before the search is built, and mark about 40 to 55 answers after the paid run? | **Yes.** This is the only human check on the evaluation, and an interviewer will ask who checked it |
+| Q5 | Will you read the 80 questions before the search is built, and mark about 40 to 55 answers after the paid run? | **Yes.** This is the only human check on the evaluation, and a reader will ask who checked it. **Changed later:** he decided not to read them, and the evaluation page says so |
 | Q6 | Same project rules as invoice-review? | **Yes.** `docs-answers` on your personal account, private until you publish it, no-reply email, MIT, agents credited in commits, and the lead agent may merge after a separate review with passing checks. You review at the end of each phase |
