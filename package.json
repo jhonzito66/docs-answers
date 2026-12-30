@@ -1,0 +1,32 @@
+{
+  "name": "docs-answers",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": "26.x"
+  },
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "start": "node server/src/main.ts",
+    "build": "npm run build --workspace web",
+    "typecheck": "tsc",
+    "lint": "oxlint --deny-warnings",
+    "test": "npm test --workspace server",
+    "eval": "node server/src/eval.ts",
+    "test:e2e": "npm run test:e2e --workspace web --"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "oxlint": "^1.100.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "typescript": "^7.1.2"
+  },
+  "allowScripts": {
+    "onnxruntime-node": false,
+    "fsevents": false
+  }
+}
