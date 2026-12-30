@@ -72,6 +72,8 @@ The search has three forms behind one function: full text, vector, hybrid. The e
 | @huggingface/tokenizers | 0.3.0 | Apache-2.0 | Plain JavaScript, no dependencies |
 | @anthropic-ai/sdk | 1.25.0 | Apache-2.0 | |
 | react, react-dom, vite | 19.3.1, 8.4.6 | MIT | |
+| @lezer/markdown | 1.8.3 | MIT | The Markdown parser of CodeMirror. Its tree has the position of every node in the text, which the marks need. With its two small Lezer packages about 23 KB compressed |
+| @fontsource-variable/mona-sans, @fontsource-variable/jetbrains-mono | 6.0.1 | OFL-1.1 | Fonts of the design, served by the app. Only the latin files |
 | typescript, oxlint, @playwright/test, @axe-core/playwright | As in invoice-review | | Dev only |
 
 `onnxruntime-node` is 308 MB on disk because it has files for every system. Linux needs about 48 MB (x64) or 26 MB (arm64). The
@@ -113,8 +115,11 @@ server/
   test/unit/  test/db/  test/model/ (real model)
 web/
   package.json  index.html  vite.config.ts  playwright.config.ts
-  src/main.tsx  src/api.ts  src/styles.css
-  src/Ask.tsx  src/Answer.tsx  src/DocumentPane.tsx  src/Documents.tsx
+  src/main.tsx  src/App.tsx  src/api.ts  src/texts.ts  src/styles.css
+  src/markdown.ts       text to a tree with positions, and what to mark in it
+  src/statements.ts     order of statements and sources
+  src/Ask.tsx  src/Answer.tsx  src/DocumentPane.tsx  src/Documents.tsx  src/Bridge.tsx
+  test/*.test.ts        the logic, without a browser
   e2e/*.spec.ts
 ```
 
@@ -126,7 +131,8 @@ Two workspaces, `server` and `web`. The web imports only **types** from `server/
 
 - The text is stored once, with a leading byte order mark removed and line ends as `\n`. All positions refer to this stored text. They are
   JavaScript string indexes, and only JavaScript slices with them.
-- It reads line by line and knows only three things: headings, code fences and blank lines. No Markdown library.
+- It reads line by line and knows only three things: headings, code fences and blank lines. No Markdown library:
+  the screen has one, but passages must not change when a parser does.
 - A new heading starts a new passage. Paragraphs are joined up to 1,000 characters. A longer block is cut at a line end, then at a space.
 - Passages do not overlap. A sentence is therefore in one place, and a quote has one position.
 - `heading` is the path, for example `Server > bodyLimit`. It is added to the text for search and for the vector, and never quoted.
@@ -305,6 +311,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 ## Tests and CI
 
 - **Unit:** passages (also over the whole corpus), citations, metrics and sign test, config, Claude outcomes with a fake client. No network.
+- **Web:** positions in all bundled documents, marks, order of sources, a text for every error code. No browser.
 - **Database:** real PostgreSQL with pgvector and a small fake embedder. Refuses a database whose name does not end in `_test`.
 - **End to end:** the real server and built page. Live mode uses a fake Claude client.
 - **CI:** job 1 typecheck, lint, tests, end-to-end; job 2 `npm run test:model` and the search evaluation with the real model, cached; job 3 Compose build and health check. No secrets.

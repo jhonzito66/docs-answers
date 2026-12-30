@@ -6,7 +6,7 @@ Reads with [spec.md](spec.md) and [plan.md](plan.md). One task is one branch and
 PR's Workflow block has real results and says what was not verified. Work found outside the task becomes a note.
 
 **[P]** marks tasks that can run at the same time as the others named. They never share a file. All packages are installed in T01, so later
-tasks do not touch the lockfile. `docs/ai-workflow.md` changes only in T01, T08 and T17.
+tasks do not touch the lockfile, except T12, which adds the packages of the chosen design. `docs/ai-workflow.md` changes only in T01, T08 and T17.
 
 ## Phase 0: Foundation
 
@@ -86,7 +86,7 @@ tasks do not touch the lockfile. `docs/ai-workflow.md` changes only in T01, T08 
 - **Depends on:** T08 (real passages for the previews)
 
 ### T12 - The screen [P with T10, T13]
-- **Files:** `web/index.html`, `web/vite.config.ts`, `web/src/*`
+- **Files:** `web/index.html`, `web/vite.config.ts`, `web/src/*`, `web/public/*`, `web/test/*`, `web/package.json`, `package.json`, `package-lock.json`, `THIRD_PARTY.md`
 - **What:** Ask, passages, answer with citations, document with the marked quote, list, add and remove. All states in the spec.
 - **Done when:** The flow works with the keyboard only and at 360 px, in both modes. Text with HTML appears as text. A changed document marks nothing and says why.
 - **Depends on:** T09, T11
