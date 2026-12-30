@@ -1,6 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
-import { add, ask, button, choose, expect, failed, field, heading, mark, says, sheet, tabTo, test } from './app.ts'
+import type { DocumentSummary } from '../../server/src/schema.ts'
+import { add, api, ask, button, choose, expect, failed, field, heading, mark, says, sheet, tabTo, test } from './app.ts'
 
 const kiln = `# Kiln guide
 
@@ -25,6 +26,7 @@ test('the main flow works with the keyboard only', async ({ page, server }) => {
   server.reply = (passages) => says(passages, ['Use a brush. ', 'Clean the kiln floor'], ['It is hot.', 'the kiln is'])
   await page.goto('/')
 
+  await expect(button(page, 'Add documents')).toBeEnabled()
   await tabTo(page, button(page, 'Add documents'))
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')])
   await chooser.setFiles({ name: 'Kiln.md', mimeType: 'text/markdown', buffer: Buffer.from(kiln) })
@@ -94,6 +96,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
         await page.getByRole('main').getByRole('listitem').first().getByRole('button').click()
         await expect(mark(page).first()).toBeInViewport()
         await scan(page, 'a quote in its document')
+
+        const { documents: [document] } = await api<{ documents: DocumentSummary[] }>(page, 'GET', '/documents')
+        server.reply = async (passages) => {
+          await api(page, 'PUT', `/documents/${document!.id}`, { version: document!.version, title: 'Kiln', format: 'markdown', text: `${kiln}\nNew.\n` })
+          return says(passages, ['Use a brush.', 'Clean the kiln floor'])
+        }
+        await page.keyboard.press('Escape')
+        await ask(page, question)
+        await expect(heading(page, 'The documents changed. Ask again.')).toBeVisible()
+        await page.getByRole('main').getByRole('listitem').first().getByRole('button').click()
+        await expect(heading(page, 'This document changed after the search')).toBeInViewport()
+        await scan(page, 'a changed document')
       })
 
       test.describe('without a key', () => {

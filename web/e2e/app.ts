@@ -73,13 +73,6 @@ export function says(passages: FoundPassage[], ...parts: [text: string, quote?: 
 }
 export const failed: ProviderFailure = { error: 'provider_failed', type: 'Fake' }
 
-/** Something that waits until the test opens it. */
-export function gate() {
-  let open = () => {}
-  const opened = new Promise<void>((resolve) => { open = resolve })
-  return { open, opened }
-}
-
 /** What happens outside this browser tab: a plain call of the API. */
 export async function api<T = DocumentSummary>(page: Page, method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, data?: object): Promise<T> {
   const response = await page.request.fetch(`/api/v1${path}`, { method, data })
@@ -99,6 +92,7 @@ export const mark = (page: Page) => sheet(page).locator('mark')
 export const marked = async (page: Page) => (await sheet(page).locator('[data-place]').allTextContents()).join('')
 
 export async function ask(page: Page, question: string) {
+  await expect(button(page, /^(Ask|Find passages)$/)).toBeEnabled() // Until the setup has loaded, Enter does nothing.
   await field(page).fill(question)
   await field(page).press('Enter')
 }
@@ -106,6 +100,9 @@ export async function choose(page: Page, ...files: { name: string; text: string 
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), button(page, 'Add documents').click()])
   await chooser.setFiles(files.map(({ name, text }) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(text) })))
 }
+
+/** The page has drawn what just arrived. For checks that something did not change. */
+export const settle = (page: Page) => page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => setTimeout(resolve)) }))
 
 /** Goes there with the Tab key only. */
 export async function tabTo(page: Page, target: Locator) {
