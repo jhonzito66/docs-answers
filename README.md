@@ -128,7 +128,7 @@ These numbers are small and about one set of documents. **AI agents wrote and ch
 
 ## Checks
 
-The tests use a real PostgreSQL with pgvector and a fake Claude, so they need no key and cost nothing. CI also repeats the search
+The tests use a real PostgreSQL with pgvector and a fake Claude, so they need no key and cost nothing. 27 of them use the app in a browser. CI also repeats the search
 measurement with the real search model, and starts the app with Docker and asks it a question.
 
 <details>
@@ -146,8 +146,10 @@ export TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:15434/docs_answe
 npm test
 ```
 
-Run `createdb` only the first time. The tests erase only this test database, so your documents in the app stay. To run the tests of the
-search model too, use `npm run test:model`; the first time, it downloads 133 MB.
+Run `createdb` only the first time. The tests erase only this test database, so your documents in the app stay.
+
+- `npx playwright install chromium`, then `npm run test:e2e`: the tests in a browser. They use the same test database, so never run them beside `npm test`.
+- `npm run test:model`: the tests of the search model. The first time, it downloads 133 MB.
 
 </details>
 
