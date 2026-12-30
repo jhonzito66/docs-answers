@@ -21,7 +21,8 @@ test('a number that is the whole answer stays a statement', () => {
 })
 
 test('"Yes." joins the next statement, but never with a source that is not its own', () => {
-  assert.deepEqual(read([['Yes. '], ['It works.', 1]]), [['Yes.', 'It works.', [1]]])
+  assert.deepEqual(read([['Yes. '], ['It works.', 1]]), [['', 'Yes.', []], ['', 'It works.', [1]]])
+  assert.deepEqual(read([['Yes. '], ['It works.']]), [['Yes.', 'It works.', []]])
   assert.deepEqual(read([['No. ', 1, 2], ['It does not.', 2, 1]]), [['No.', 'It does not.', [2, 1]]])
   assert.deepEqual(read([['Yes. ', 1], ['It works.', 2]]), [['', 'Yes.', [1]], ['', 'It works.', [2]]])
   assert.deepEqual(read([['Yes. ', 1], ['It works.']]), [['', 'Yes.', [1]], ['', 'It works.', []]])

@@ -183,13 +183,15 @@ type Visible = Run & { isCode: boolean; isHeading: boolean; endsBlock: boolean }
 
 /** All runs of a tree in order. */
 export function visible(nodes: Node[], parent: Partial<Visible> = {}): Visible[] {
-  return nodes.flatMap((node) => {
-    if (!('tag' in node)) return [{ isCode: false, isHeading: false, endsBlock: false, ...parent, ...node }]
+  return nodes.flatMap((node, i) => {
+    const next = nodes[i + 1]
+    const endsLine = !!next && 'tag' in next && next.tag === 'br'
+    if (!('tag' in node)) return [{ isCode: false, isHeading: false, ...parent, endsBlock: endsLine, ...node }]
     const inside = visible(node.children, {
       isCode: parent.isCode || node.tag === 'code' || node.tag === 'pre', isHeading: parent.isHeading || /^h\d$/.test(node.tag),
     })
     const last = inside.at(-1)
-    if (last && !['em', 'strong', 'code', 's'].includes(node.tag)) last.endsBlock = true
+    if (last && (endsLine || !['em', 'strong', 'code', 's'].includes(node.tag))) last.endsBlock = true
     return inside
   })
 }

@@ -13,7 +13,7 @@ export const passagePlaces = (passages: FoundPassage[]): Place[] => passages.map
 
 /**
  * The sentences of an answer in order. The number of a list item is a part of its own: it becomes the label of the next one.
- * So does a bare "Yes." or "No.", except if it has other sources than the next one: a source must stay with its own words.
+ * So does a bare "Yes." or "No.", but only if both have the same sources, or none: a source must stay with its own words.
  */
 export function readStatements({ parts, citations }: Pick<Answer, 'parts' | 'citations'>): Statement[] {
   const byNumber = new Map(citations.map((citation) => [citation.number, citation]))
@@ -24,7 +24,7 @@ export function readStatements({ parts, citations }: Pick<Answer, 'parts' | 'cit
     const text = part.text.trim()
     const next = shown[i + 1]
     const isNumber = !part.citations.length && listNumber.test(text)
-    const isBare = /^(yes|no)[.,!]?$/i.test(text) && next && !listNumber.test(next.text.trim()) && (!part.citations.length || sameNumbers(part.citations, next.citations))
+    const isBare = /^(yes|no)[.,!]?$/i.test(text) && next && !listNumber.test(next.text.trim()) && sameNumbers(part.citations, next.citations)
     if (next && (isNumber || isBare)) {
       label = `${label} ${text}`.trim()
       continue

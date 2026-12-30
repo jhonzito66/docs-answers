@@ -132,8 +132,8 @@ search used.
 
 "I don't know" is large plain text. "No model" is a sentence. A failure is a box with a triangle. They never look alike.
 
-**Statements.** The server gives whole sentences in order. A list number that is a part of its own stands before the next statement. So does a bare "Yes." or "No." that has
-no source or the same sources; with others it stays alone, because a source is never lent. A part without a source
+**Statements.** The server gives whole sentences in order. A list number that is a part of its own stands before the next statement. So does a bare "Yes." or "No.", but only
+if both have the same sources, or none; else it stays alone, because a source is never lent. A part without a source
 has a dashed square and "No source. Check this yourself." Two statements can have the same number. Only the chosen one is joined.
 
 **While an answer is written,** the button is off, so that one question cannot be paid twice. When the answer arrives, its first source opens,

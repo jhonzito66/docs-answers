@@ -178,3 +178,8 @@ test('a heading path is shown without its Markdown', () => {
   assert.equal(sectionName('Setup > 1. Install', 'Guide'), '1. Install')
   assert.equal(sectionName('Server', 'Server'), '')
 })
+
+test('a line break in a paragraph does not glue two words', () => {
+  const text = 'The limit is 5  \nMB per file, **or 6**\\\nGB.'
+  assert.equal(placeText(markdown(text), { from: 0, to: text.length }), 'The limit is 5 MB per file, or 6 GB.')
+})
