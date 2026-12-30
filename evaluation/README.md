@@ -96,6 +96,46 @@ npm run eval -- --held-out --check
 `--check` fails if the settings are different, or if a count differs by more than one question. In a result file, `commit` is the code that
 was measured, and null means that it had uncommitted changes. A position is the place of the first right passage in a list of 20, or null.
 
+## Results
+
+One run on the 40 held-out questions with an answer ([result file](results/search-held-out.json)). The share found in the first five
+(Recall@5) has its 95% Wilson score interval.
+
+| Search | Found, all | MRR@10 | Found, `same` | MRR@10 | Found, `different` | MRR@10 |
+|---|---|---|---|---|---|---|
+| Full text | 19 of 40 (33% to 63%) | 0.366 | 19 of 24 (60% to 91%) | 0.603 | 0 of 16 (0% to 19%) | 0.010 |
+| Vector | 25 of 40 (47% to 76%) | 0.527 | 22 of 24 (74% to 98%) | 0.792 | 3 of 16 (7% to 43%) | 0.130 |
+| Hybrid | 23 of 40 (42% to 71%) | 0.525 | 22 of 24 (74% to 98%) | 0.821 | 1 of 16 (1% to 28%) | 0.080 |
+
+| Comparison | Wins | Losses | p |
+|---|---|---|---|
+| Vector against full text | 7 | 1 | 0.070 |
+| Hybrid against full text | 5 | 1 | 0.219 |
+| Hybrid against vector | 1 | 3 | 0.625 |
+
+**Decision: full text stays the default.** Vector search does not win clearly, and hybrid search does not either. The other two can still be
+chosen in each request.
+
+**What this shows, and what not.** It does not show that full text is as good as vector search. Vector search found 6 more questions, and
+one loss fewer would have changed the decision. The practice questions point the same way, but the rule does not count them. With 40
+questions the intervals are wide and overlap. The clearest result is about wording: every search finds most answers if the question uses the
+words of the document, and few if it does not. With the default search, a person who does not know the words of the documents will
+often not get the right passage. The questions were written and checked by AI agents, so these shares are not a forecast for real people.
+
+### Three misses
+
+- **q11, "What does FST_ERR_DUPLICATED_ROUTE mean?"** (full text: not in 20, vector: 4, hybrid: 12). PostgreSQL splits the name into `fst`,
+  `err`, `duplic` and `rout`. The table of contents of the Errors page repeats `fst` and `err` up to 56 times in one passage, so its parts
+  take the first places. One of them has the name, but not the meaning.
+- **q27, "I get "app.use is not a function". What do I need to install?"** (no search has it in 20). PostgreSQL keeps `app.use` as one word, and
+  the page writes `fastify.use`. The passage has none of the words of the question: it says "requires an external plugin", not "install".
+  Vector search puts passages about decorators first.
+- **q47, "The app answers on my laptop, but nobody can reach it inside a pod. What should it bind to?"** (no search has it in 20). The passage
+  says "Docker", "containers" and "listen on `0.0.0.0`", and shares no word with the question. Vector search does not connect "pod" with
+  "container" here, and puts the list of tested operating systems first.
+
+The labels of these three are right.
+
 ## What this set cannot prove
 
 - **Small differences are noise.** If 32 of 40 questions are found, the 95% Wilson score interval is about 65% to 90%. The two wording groups are even smaller.
