@@ -55,12 +55,15 @@ function useDocument(id: string | undefined, version: number | undefined) {
     if (!id) return
     let isWanted = true
     call<Document>('GET', `/documents/${id}`).then(
-      (document) => { if (isWanted) setLoaded({ id, document }) },
+      (document) => {
+        // The same object if nothing changed: a new one would move the page of somebody who reads it.
+        if (isWanted) setLoaded((now) => (now?.id === id && now.document?.version === document.version ? now : { id, document }))
+      },
       (error) => { if (isWanted) setLoaded({ id, failure: asFailure(error) }) },
     )
     return () => { isWanted = false }
   }, [id, version, attempt])
-  return [id ? loaded : undefined, () => setAttempt(attempt + 1)] as const
+  return [id ? loaded : undefined, () => setAttempt((now) => now + 1)] as const
 }
 
 export function App() {
@@ -188,6 +191,7 @@ export function App() {
       update({ ...base, step: 'done', passages: answer.passages, blocks, answer })
     } catch (error) {
       if (id === lastAsked.current) {
+        if (asFailure(error).code === 'documents_changed') retry() // The open document may be the one that changed.
         setStatus('')
         if (!found.length) setView(library)
       }

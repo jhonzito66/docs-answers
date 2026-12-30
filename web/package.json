@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "test": "ls test/*.test.ts >/dev/null && node --test \"test/*.test.ts\"",
-    "test:e2e": "playwright test"
+    "test:e2e": "vite build && playwright test"
   },
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
