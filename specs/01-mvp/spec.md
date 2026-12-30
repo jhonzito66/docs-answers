@@ -148,7 +148,7 @@ right passage in the first five. For example, 6 wins and 0 losses is enough; 7 a
 - said "I don't know" for a question without an answer;
 - said "I don't know" for a question with an answer (too careful);
 - answered a question without an answer (the worst case);
-- **supported or not**: the owner reads each answer and marks it. No model grades another model.
+- **supported or not**: the owner marks each statement with its quotes: yes, no or skipped. Marking is optional, and the rest is "not reviewed". No model grades another model.
 
 **What 40 questions cannot prove.** If 32 of 40 are found, the 95% interval is about 65% to 90%. Small differences are noise. The
 numbers are about one set of documents in one language, with questions written by an AI agent. They say nothing about other documents.
@@ -284,6 +284,6 @@ Answered by the owner on 2026-12-29: "Yes to all". Each recommendation below is 
 | Q1 | May an agent download the Fastify reference pages and commit them? | **Yes.** 20 files, 409 KB, MIT, from [fastify/fastify v5.12.10](https://github.com/fastify/fastify/tree/v5.12.10/docs/Reference). Real documents make the numbers worth reading. If no: an invented handbook, with weaker numbers |
 | Q2 | May the build download the search model? | **Yes.** [BAAI/bge-small-en-v1.5](https://huggingface.co/BAAI/bge-small-en-v1.5), MIT, 133 MB, from Hugging Face at a fixed version with a checksum. It runs on your computer without a key. Voyage, the hosted service named in Anthropic's docs, needs a second account and key |
 | Q3 | If plain full text search wins, do we keep vector search? | **Yes, as an option in the API and in the comparison, not as the default.** The README then says that the simpler search won. Removing it would make the comparison impossible to repeat |
-| Q4 | Will you do the paid run yourself, with `claude-opus-5-6`? | **Yes, with a $10 limit in the Claude Console.** Estimate: about $2 for all 80 questions, at most about $8. Sonnet 5.6 costs half. Without a run, the README shows only search numbers |
+| Q4 | Will you do the paid run yourself, with `claude-opus-5-6`? | **Yes, with a $10 limit in the Claude Console.** Estimate: about $2 for all 80 questions, at most $9.60 (corrected in T10, from about $8). Sonnet 5.6 costs half. Without a run, the README shows only search numbers |
 | Q5 | Will you read the 80 questions before the search is built, and mark about 40 to 55 answers after the paid run? | **Yes.** This is the only human check on the evaluation, and an interviewer will ask who checked it |
 | Q6 | Same project rules as invoice-review? | **Yes.** `docs-answers` on your personal account, private until you publish it, no-reply email, MIT, agents credited in commits, and the lead agent may merge after a separate review with passing checks. You review at the end of each phase |

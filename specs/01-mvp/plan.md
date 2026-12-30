@@ -109,7 +109,8 @@ server/
   src/citations.ts      checks an answer against stored text
   src/answers.ts        search, call, check, limits
   src/app.ts            Fastify setup, security, errors, OpenAPI
-  src/eval.ts           both evaluations
+  src/eval.ts           the search evaluation, and the command for both
+  src/eval-answers.ts   the paid answer evaluation: cost question, saving, report, marks
   test/unit/  test/db/  test/model/ (real model)
 web/
   package.json  index.html  vite.config.ts  playwright.config.ts
@@ -284,14 +285,15 @@ An empty `accepted` means that the documents have no answer. Quotes are short: o
 
 - Practice by default. The 55 held-out questions need `--held-out`. It shows the number of calls and the highest cost and waits for "yes".
 - Each raw answer is saved at once, so a stop does not lose paid work. Failures stay in the results.
-- The result file has an empty `supported` field per answer. The owner fills in `yes`, `partly` or `no`. The report never counts an empty one.
+- `--review` shows each statement with its quotes. The owner marks it `yes` or `no`, or skips it (`skipped`), and `supported` is saved for that
+  statement. The report counts skipped and unmarked statements as "not reviewed".
 
-**Cost.** Prices on 2026-12-29 per million tokens, input and output: Opus 5.6 $4 and $20, Sonnet 5.6 $2 and $10, Haiku 5.5 $0.10 and $0.50.
+**Cost.** Prices on 2026-12-30 per million tokens, input and output: Opus 5.6 $4 and $20, Sonnet 5.6 $2 and $10, Haiku 5.5 $0.10 and $0.50.
 
-| | Tokens per question (assumed) | Opus 5.6, one question | 55 held-out | All 80 |
-|---|---|---|---|---|
-| Expected | 2,500 in, 800 out | $0.026 | $1.43 | $2.08 |
-| High | 4,000 in, 4,000 out | $0.096 | $5.28 | $7.68 |
+| | Tokens per question (assumed) | Opus 5.6, one question | 25 practice | 55 held-out | All 80 |
+|---|---|---|---|---|---|
+| Expected | 2,500 in, 800 out | $0.026 | $0.65 | $1.43 | $2.08 |
+| Highest | 10,000 in, 4,000 out | $0.12 | $3.00 | $6.60 | $9.60 |
 
 For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5. The token counts are assumptions, not measurements.
 

@@ -86,11 +86,22 @@ The other settings are usual values and were not compared: lists of 20, length n
 The search needs no key. `DATABASE_URL` is any PostgreSQL with pgvector. The run works in a schema named `eval`, which it removes, and does not
 change your documents.
 
+The practice questions. It saves `evaluation/results/search-practice.json`:
+
 ```
-npm run eval                           # practice questions; saves evaluation/results/search-practice.json
-npm run eval -- --check                # compares with the saved file and saves nothing
-npm run eval -- --held-out             # once, after the settings are committed
-npm run eval -- --held-out --check
+npm run eval
+```
+
+The held-out questions, once, after the settings are committed:
+
+```
+npm run eval -- --held-out
+```
+
+To compare with the saved file and save nothing, add `--check` to either of them:
+
+```
+npm run eval -- --check
 ```
 
 `--check` fails if the settings are different, or if a count differs by more than one question. In a result file, `commit` is the code that
@@ -101,23 +112,55 @@ was measured, and null means that it had uncommitted changes. A position is the 
 Not measured yet. This part costs money, so only the owner runs it, with his own key. It asks the same questions as above, also those
 without an answer, with the same search, prompt and citation check as the app.
 
-```
-docker compose up -d --wait db
-export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:15434/docs_answers
-read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY    # paste the key and press Enter; nothing is shown or kept in the history
+1. Start the database:
 
-npm run eval -- --live                 # 25 practice questions: about $0.65, at most $3.00
-npm run eval -- --live --held-out      # 55 held-out questions, once: about $1.43, at most $6.60
-npm run eval -- --review               # optional: mark if a quote supports its statement (add --held-out for that group)
-```
+   ```
+   docker compose up -d --wait db
+   ```
+
+2. Say where it is:
+
+   ```
+   export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:15434/docs_answers
+   ```
+
+3. Give the key. After this command, paste the key and press Enter. Nothing is shown or kept in the history:
+
+   ```
+   read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
+   ```
+
+4. Ask the 25 practice questions, for about $0.65 and at most $3.00:
+
+   ```
+   npm run eval -- --live
+   ```
+
+5. Ask the 55 held-out questions, once, for about $1.43 and at most $6.60:
+
+   ```
+   npm run eval -- --live --held-out
+   ```
+
+6. If you like, mark if a quote supports its statement. For the held-out answers, add `--held-out`:
+
+   ```
+   npm run eval -- --review
+   ```
+
+**What can cost more.** One time each, both groups cost at most $9.60. A second practice run, or asking failed questions again, comes on
+top and can pass $10, so set a spend limit in the Claude Console. If your Console workspace uses US-only inference, every price is 1.1
+times as high, and the program does not know it. Never start two runs at once with different databases: they do not see each other, and
+both pay for the same questions.
 
 - It shows the number of questions, the model and the cost, and waits for a typed "yes".
 - Each answer is saved at once in `results/answers-practice.json` or `results/answers-held-out.json`. After a stop, the same command asks
-  only what is missing. When all are saved, it only prints the report.
+  only what is missing. When all are saved, it only prints the report. If the
+  code, the questions or the documents changed since a practice run, it says how to move the old file away and start again.
 - **Failures.** A call without a reply (network, rate limit, wrong key) is saved under `failures`, stays there, and is never repeated in
   the same run. Three in a row stop the run. The next run asks that question again. A refused or cut-off answer is a result, and is never
   asked again.
-- The held-out run needs committed code and a complete practice run with the same code and settings. It may go on after a stop. A second
+- The held-out run needs committed code and a complete practice run with the same code, settings, questions and documents. It may go on after a stop. A second
   one is not possible while its file exists.
 - `--review` shows one statement with its quotes and takes one key: y, n, s (skip) or q (stop). Skipped ones are not shown again.
 
@@ -126,6 +169,7 @@ npm run eval -- --review               # optional: mark if a quote supports its 
 | Answered, "I don't know", failed | That an answer is right. "I don't know" is wrong for a question with an answer, but often the search did not find the passage; the report counts this |
 | Quotes a passage with an accepted answer; quotes the accepted words | That the answer is right, or that another quote is wrong: another passage may answer too |
 | "I don't know" for questions without an answer | How other questions would do. They are few |
+| "I don't know" because no quote could be checked | That the model knew that it has no answer. It wrote one, and code refused it. In both groups these are part of "I don't know" |
 | Statements with a checked quote, and without a source | That the quote supports the statement. The number of a list item counts as a statement |
 | Supported, marked by a person | Anything about statements that are "not reviewed". If only some are marked, they are the first ones, not a random choice |
 | Tokens and cost | The bill. Failed calls and a call cut by a stop may be paid and are not in it. The cost is tokens times the price of 2026-12-30 |
