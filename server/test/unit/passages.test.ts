@@ -10,6 +10,7 @@ function check(text: string, format: 'markdown' | 'text' = 'markdown', maxLength
   const passages = splitPassages(text, format, maxLength)
   let previousEnd = 0
   for (const { start, end } of passages) {
+    assert.ok(start >= previousEnd, 'passages do not overlap')
     assert.match(text.slice(previousEnd, start), /^\s*$/, 'only white space is left out')
     const slice = text.slice(start, end)
     assert.ok(slice.length > 0 && slice.length <= maxLength)
@@ -82,6 +83,8 @@ test('# inside a code fence is not a heading', () => {
     assert.deepEqual(headings(`${open}\n# comment\n${close}\n# Real`), ['', 'Real'], open)
   }
   assert.deepEqual(headings('```inline``` code\n# Real'), ['', 'Real'])
+  assert.deepEqual(headings('- ```sh\n  # comment\n  - ```\n  # comment\n  ```\n# Real\ntext\n# Next'), ['', 'Real', 'Next'])
+  assert.deepEqual(headings('1. - ~~~\n# comment\n\t~~~\n#\tReal'), ['', 'Real'])
 })
 
 test('a fence that never closes goes to the end', () => {
@@ -96,6 +99,7 @@ test('plain text has no headings and no fences', () => {
 test('paragraphs are joined up to the limit, counted exactly', () => {
   assert.deepEqual(slices('aaaa\n\nbbbb\n\ncccc', 'markdown', 10), ['aaaa\n\nbbbb', 'cccc'])
   assert.deepEqual(slices('aaaa\n\nbbbb\n\ncccc', 'markdown', 9), ['aaaa', 'bbbb', 'cccc'])
+  assert.deepEqual(slices('aaaa\n \nbb\nbb', 'markdown', 8), ['aaaa', 'bb\nbb'])
 })
 
 test('a blank line inside a fence does not end a block', () => {
@@ -104,13 +108,16 @@ test('a blank line inside a fence does not end a block', () => {
 
 test('a long block is cut at a line end, so table rows stay whole', () => {
   const rows = Array.from({ length: 100 }, (_, i) => `| option ${i} | what it does |`)
-  const passages = slices(rows.join('\n'))
+  const text = rows.join('\n')
+  const passages = splitPassages(text, 'markdown').map(({ start, end }) => text.slice(start, end)) // The default limit.
+  assert.ok(passages.every((passage) => passage.length <= 1000))
   assert.ok(passages.length > 1)
   assert.deepEqual(passages.flatMap((passage) => passage.split('\n')), rows)
 })
 
 test('a long line is cut at a space, and without spaces at the limit', () => {
-  assert.deepEqual(slices('aaa bbb ccc', 'markdown', 8), ['aaa bbb', 'ccc'])
+  assert.deepEqual(slices('aaa bbb ccc', 'markdown', 9), ['aaa bbb', 'ccc'])
+  assert.deepEqual(slices('aaa bbb ccc', 'markdown', 7), ['aaa bbb', 'ccc'])
   assert.deepEqual(slices('x'.repeat(5000)).map((passage) => passage.length), [1000, 1000, 1000, 1000, 1000])
 })
 

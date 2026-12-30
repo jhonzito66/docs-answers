@@ -35,12 +35,14 @@ function readSections(text: string, format: 'markdown' | 'text'): Section[] {
   let lineStart = 0
 
   for (const line of text.split('\n')) {
-    const [, fence = '', afterFence = ''] = (format === 'markdown' && /^[ \t]*(`{3,}|~{3,})(.*)/s.exec(line)) || []
+    // A fence can open on the line of a list item ("- ```sh"), but never closes on one.
+    const [, listMark = '', fence = '', afterFence = ''] =
+      (format === 'markdown' && /^[ \t]*((?:[-*+]|\d{1,9}[.)])[ \t]+)*(`{3,}|~{3,})(.*)/s.exec(line)) || []
     const [prefix = '', marks = ''] = (format === 'markdown' && /^ {0,3}(#{1,6})[ \t]/.exec(line)) || []
 
     if (openFence) {
       // Closed by the same character, at least as many times, with nothing after it.
-      if (fence.startsWith(openFence) && !afterFence.trim()) openFence = ''
+      if (!listMark && fence.startsWith(openFence) && !afterFence.trim()) openFence = ''
     } else if (fence && !(fence.startsWith('`') && afterFence.includes('`'))) {
       openFence = fence
     } else if (marks) {

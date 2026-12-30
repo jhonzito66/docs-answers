@@ -122,7 +122,7 @@ Two workspaces, `server` and `web`. The web imports only **types** from `server/
 
 ## Passages
 
-`passages.ts` is a pure function: text in, `{ heading, start, end }[]` out.
+`passages.ts` is a pure function: text and format in, `{ heading, start, end }[]` out.
 
 - The text is stored once, with a leading byte order mark removed and line ends as `\n`. All positions refer to this stored text. They are
   JavaScript string indexes, and only JavaScript slices with them.
