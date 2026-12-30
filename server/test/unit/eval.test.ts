@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { compare, decide, differences, interval, signTest, summarize, type Positions } from '../../src/eval.ts'
+import { DEFAULT_SEARCH } from '../../src/search.ts'
 
 const position = (full_text: number | null, vector: number | null, hybrid: number | null, wording: 'same' | 'different' = 'same') =>
   ({ id: 'q', wording, full_text, vector, hybrid })
@@ -68,3 +70,12 @@ test('a repeated run may differ by one question in each count, and not in its se
   assert.equal(differences(result(10), result(10, { settings: { passageLength: 500 } })).length, 1)
   assert.equal(differences(result(10), result(10, { cutQuotes: 1 })).length, 1)
 })
+
+const results = new URL('../../../evaluation/results/', import.meta.url)
+for (const name of readdirSync(results).filter((file) => file.startsWith('search-'))) {
+  test(`the numbers of ${name} follow from its positions`, () => {
+    const saved = JSON.parse(readFileSync(new URL(name, results), 'utf8'))
+    assert.deepEqual(summarize(saved.positions), { scores: saved.scores, comparisons: saved.comparisons })
+    if (saved.set === 'held-out') assert.deepEqual([decide(saved.positions), DEFAULT_SEARCH], [saved.decision, saved.decision])
+  })
+}

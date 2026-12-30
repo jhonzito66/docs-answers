@@ -30,7 +30,7 @@ const round = (value: number) => Number(value.toFixed(4))
 
 const isFound = (position: number | null) => position !== null && position <= 5
 
-/** Wilson score interval, 95%. */
+/** 95% Wilson score interval. */
 export function interval(found: number, of: number): [number, number] {
   const z = 1.96
   const share = found / of
@@ -180,11 +180,18 @@ async function main() {
   })
   const set = heldOut ? 'held-out' : 'practice'
   const root = new URL('../../', import.meta.url)
-  const file = new URL(`evaluation/results/search-${set}.json`, root)
+  const resultFile = (name: Question['set']) => new URL(`evaluation/results/search-${name}.json`, root)
+  const readResult = async (name: Question['set']) => JSON.parse(await readFile(resultFile(name), 'utf8')) as Result
+  const settings = { index: INDEX_KEY, passageLength: PASSAGE_LENGTH, ...searchSettings }
   const commit = measuredCommit(root)
+  // Everything that can stop a run comes before the measurement: nobody may see held-out numbers that are not saved.
+  const saved = check ? await readResult(set) : undefined
   if (heldOut && !check) {
-    if (existsSync(file)) throw new Error('The held-out questions were already measured, and they are measured once. Use --check to repeat the run.')
+    if (existsSync(resultFile(set))) throw new Error('The held-out questions were already measured, and they are measured once. Use --check to repeat the run.')
     if (!commit) throw new Error('Commit the settings before the held-out run.')
+    if (!isDeepStrictEqual((await readResult('practice')).settings, settings)) {
+      throw new Error('These are not the settings of the saved practice result. Run the practice questions first.')
+    }
   }
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set')
 
@@ -195,7 +202,7 @@ async function main() {
   const result = {
     set,
     commit,
-    settings: { index: INDEX_KEY, passageLength: PASSAGE_LENGTH, ...searchSettings },
+    settings,
     passages,
     cutQuotes,
     ...summary,
@@ -203,6 +210,11 @@ async function main() {
     positions,
   }
 
+  if (!saved) {
+    await mkdir(new URL('.', resultFile(set)), { recursive: true })
+    await writeFile(resultFile(set), `${JSON.stringify(result, null, 2)}\n`, { flag: heldOut ? 'wx' : 'w' })
+    console.log(`Saved in evaluation/results/search-${set}.json`)
+  }
   console.log(`${questions.length} ${set} questions with an answer, ${passages} passages, ${cutQuotes} quotes cut between two passages`)
   console.table(summary.scores.flatMap(({ search: mode, ...scores }) => groups.map((group) => {
     const { found, of, recallAt5, interval95, mrrAt10 } = scores[group]
@@ -210,14 +222,10 @@ async function main() {
   })))
   console.table(summary.comparisons)
 
-  if (check) {
-    const found = differences(JSON.parse(await readFile(file, 'utf8')) as Result, result)
+  if (saved) {
+    const found = differences(saved, result)
     if (found.length) throw new Error(`This run does not repeat the saved result:\n${found.join('\n')}`)
-    console.log('This run repeats the saved result.')
-  } else {
-    await mkdir(new URL('.', file), { recursive: true })
-    await writeFile(file, `${JSON.stringify(result, null, 2)}\n`)
-    console.log(`Saved in evaluation/results/search-${set}.json`)
+    console.log('Counts are within one question of the saved result.')
   }
 }
 

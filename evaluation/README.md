@@ -98,7 +98,7 @@ was measured, and null means that it had uncommitted changes. A position is the 
 
 ## What this set cannot prove
 
-- **Small differences are noise.** If 32 of 40 questions are found, the 95% interval is about 65% to 90%. The two wording groups are even smaller.
+- **Small differences are noise.** If 32 of 40 questions are found, the 95% Wilson score interval is about 65% to 90%. The two wording groups are even smaller.
 - It is about one set of documents, in English, for developers. It says nothing about other documents.
 - AI agents wrote and checked the questions, and no person did. Real people may ask in other ways, and may ask about other things.
 - Another passage may answer a question and not be listed. The search then gets no point for it.
