@@ -83,7 +83,7 @@ The other settings are usual values and were not compared: lists of 20, length n
 
 ## How to run it
 
-It needs no key. `DATABASE_URL` is any PostgreSQL with pgvector. The run works in a schema named `eval`, which it removes, and does not
+The search needs no key. `DATABASE_URL` is any PostgreSQL with pgvector. The run works in a schema named `eval`, which it removes, and does not
 change your documents.
 
 ```
@@ -95,6 +95,45 @@ npm run eval -- --held-out --check
 
 `--check` fails if the settings are different, or if a count differs by more than one question. In a result file, `commit` is the code that
 was measured, and null means that it had uncommitted changes. A position is the place of the first right passage in a list of 20, or null.
+
+## The written answers
+
+Not measured yet. This part costs money, so only the owner runs it, with his own key. It asks the same questions as above, also those
+without an answer, with the same search, prompt and citation check as the app.
+
+```
+docker compose up -d --wait db
+export DATABASE_URL=postgres://postgres:postgres@127.0.0.1:15434/docs_answers
+read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY    # paste the key and press Enter; nothing is shown or kept in the history
+
+npm run eval -- --live                 # 25 practice questions: about $0.65, at most $3.00
+npm run eval -- --live --held-out      # 55 held-out questions, once: about $1.43, at most $6.60
+npm run eval -- --review               # optional: mark if a quote supports its statement (add --held-out for that group)
+```
+
+- It shows the number of questions, the model and the cost, and waits for a typed "yes".
+- Each answer is saved at once in `results/answers-practice.json` or `results/answers-held-out.json`. After a stop, the same command asks
+  only what is missing. When all are saved, it only prints the report.
+- **Failures.** A call without a reply (network, rate limit, wrong key) is saved under `failures`, stays there, and is never repeated in
+  the same run. Three in a row stop the run. The next run asks that question again. A refused or cut-off answer is a result, and is never
+  asked again.
+- The held-out run needs committed code and a complete practice run with the same code and settings. It may go on after a stop. A second
+  one is not possible while its file exists.
+- `--review` shows one statement with its quotes and takes one key: y, n, s (skip) or q (stop). Skipped ones are not shown again.
+
+| Number | What it does not prove |
+|---|---|
+| Answered, "I don't know", failed | That an answer is right. "I don't know" is wrong for a question with an answer, but often the search did not find the passage; the report counts this |
+| Quotes a passage with an accepted answer; quotes the accepted words | That the answer is right, or that another quote is wrong: another passage may answer too |
+| "I don't know" for questions without an answer | How other questions would do. They are few |
+| Statements with a checked quote, and without a source | That the quote supports the statement. The number of a list item counts as a statement |
+| Supported, marked by a person | Anything about statements that are "not reviewed". If only some are marked, they are the first ones, not a random choice |
+| Tokens and cost | The bill. Failed calls and a call cut by a stop may be paid and are not in it. The cost is tokens times the price of 2026-12-30 |
+| Time | The time on another day |
+
+The estimate assumes 2,500 tokens in and 800 out for a question. The highest cost assumes 10,000 in and 4,000 out. 4,000 is a limit of the
+request. 10,000 is more than the bytes of the largest possible request; the API adds a few tokens for citations and does not say how many. If
+a call ever uses more, the run stops.
 
 ## Results
 
@@ -144,4 +183,4 @@ two borderline passages (q29, q60), both only for hybrid search. Counting them w
 - AI agents wrote and checked the questions, and no person did. Real people may ask in other ways, and may ask about other things.
 - Another passage may answer a question and not be listed. The search then gets no point for it.
 - Most questions without an answer are about add-on packages or deployment. Questions that almost have an answer are harder, and are rare here.
-- It does not measure whether a written answer is correct. It measures only whether the passage was found.
+- The search results say only whether the passage was found, not whether a written answer is correct.
