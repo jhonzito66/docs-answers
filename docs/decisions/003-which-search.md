@@ -23,7 +23,7 @@ The settings were fixed with 20 other questions. Then the 40 held-out questions 
 | Hybrid | 23 of 40 | 22 of 24 | 1 of 16 |
 
 Vector against full text has 7 wins and 1 loss, p = 0.070. Hybrid against full text has 5 and 1, p = 0.219. Neither is under 0.05, so **full text
-[stays the default](../../server/src/search.ts#L5)**. Each request can choose another search.
+[stays the default](../../server/src/search.ts)**. Each request can choose another search. The owner saw these numbers and agreed.
 
 ## How to read this
 
@@ -40,7 +40,7 @@ The [evaluation page](../../evaluation/README.md) has all numbers, three misses 
 
 - **The default is weak when a person uses other words than the document.** It found none of those 16 questions. In `passages` mode, the page
   warns about this after a search and offers "Search by meaning", which is the vector search.
-- **Full text can say "nothing found".** Vector search [always finds something](../../server/test/db/search.test.ts#L183), also when nothing fits.
+- **Full text can say "nothing found".** Vector search [always finds something](../../server/test/db/search.test.ts "nothing to find is an empty list, not an error"), also when nothing fits.
 - **The simple default saves little.** A full text question does not use the search model, but the app still loads the model and makes a vector
   for each passage, because the other searches stay available.
 - **The rule protects against a lucky result, and it has a price:** the search with the better numbers is not the default.

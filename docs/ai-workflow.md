@@ -51,8 +51,8 @@ In every row the reviewer was an agent, and no person reviewed the code before t
 | T09 | [9](https://github.com/jhonzito66/docs-answers/pull/9) | No false quote and no way past the limits on paid calls. One real error: after a sentence that is only a number, the next sentence got a source that it did not have; three smaller findings | All fixed with tests, and **reviewed a second time**. Accepted: behind a proxy that keeps its connection open, a call is still paid after the browser leaves | The real Claude API. All tests use a fake client |
 | Skills section of this page | [10](https://github.com/jhonzito66/docs-answers/pull/10) | Two sentences were not exact: who did the design, and what the claude-api skill gives | Both changed, **without a second review** | None named |
 | T10 | [11](https://github.com/jhonzito66/docs-answers/pull/11) | No way to spend before the typed "yes", and no leak of the key. The commands of the README failed when pasted, old results looked current after a change, and questions could change during a held-out run | Fixed, and **reviewed a second time**. That review found one new error, a `.DS_Store` file that counted as a changed document. Its fix had no third review | The real Claude API, real token counts, a full disk |
-| T11, T12 | [12](https://github.com/jhonzito66/docs-answers/pull/12) | To be completed: the reviews are not finished. The owner rejected the first design and chose one of three (see below) | To be completed | To be completed |
-| T13 | To be completed | To be completed | To be completed | To be completed |
+| T11, T12 | [12](https://github.com/jhonzito66/docs-answers/pull/12) | Two agents reviewed, one the code and one the screen. Code: 123,150 random marks were all in the right place, but an empty table cell moved values under the wrong heading, and `grid[2][7]` was shown as `grid2`. Screen: a source in another document could open out of view, and the first text promised more than the app does. The PR has the rest | Fixed, and the code was **reviewed a second time**. That review found two new errors, fixed with tests but without a third review. Not done: sizes and section names in the library, which the API does not send. Left for later: a paid answer can wait up to 20 seconds if reading a document again hangs | A real phone, Safari, Firefox, a screen reader, a real answer from Claude |
+| T13 | [13](https://github.com/jhonzito66/docs-answers/pull/13) | The load test of the task, not the review, found the main error: of ten documents added at once, nine failed. The review, by reading the code, found no blocking error and asked for the measured numbers | A short pause before each batch of the search model: ten of ten, also with one CPU. Accepted: the error for a malformed address has no security headers | x64 outside CI; live mode in the container; documents of 200 KB with one CPU on the final code. Blocked internet was not tried again after the last fix |
 | T14 | To be completed | To be completed | To be completed | To be completed |
 
 ### Mistakes worth knowing
@@ -62,8 +62,12 @@ In every row the reviewer was an agent, and no person reviewed the code before t
   taken back.
 - **A source beside the wrong sentence.** In T09, a sentence that was only a number was read as the number of a list item, so its source went to
   the next sentence. Every quote was still real, so the check of the quotes could not see it. The review found it ([9](https://github.com/jhonzito66/docs-answers/pull/9)).
+  The same kind of error came back on the screen in T12: a "Yes." without a source took the source of the next sentence. A fix had caused it, and the
+  second review found it ([12](https://github.com/jhonzito66/docs-answers/pull/12)).
 - **The one held-out run could have been wasted.** The first version printed the numbers before it saved them. If the save had failed, somebody would
   have seen the result without a record. The review found it before the run ([8](https://github.com/jhonzito66/docs-answers/pull/8)).
+- **Nine of ten additions failed.** The search model blocks the process while it works, so new database connections could not open in time. This was
+  merged in T06 and found only in T13, by adding ten documents at once in a container ([13](https://github.com/jhonzito66/docs-answers/pull/13)).
 - **Instructions that nobody had pasted.** The commands for the paid evaluation failed when the reviewer pasted them into a terminal ([11](https://github.com/jhonzito66/docs-answers/pull/11)).
 - **The highest cost was too low.** The approved spec said about $8 for the paid run. T10 corrected it to $9.60, close to the planned limit of $10
   ([spec](../specs/01-mvp/spec.md#open-questions)).
@@ -71,6 +75,7 @@ In every row the reviewer was an agent, and no person reviewed the code before t
 ## What the owner decided
 
 - He approved the idea and the spec, with the answers to its [open questions](../specs/01-mvp/spec.md#open-questions), before any code.
+- He saw the search numbers after T08 and agreed to keep full text as the default ([ADR 3](decisions/003-which-search.md)).
 - He rejected the first design: flat, heavy, with raw Markdown on the screen. Then he saw three directions as working prototypes and chose one
   ([design guide](../specs/01-mvp/design.md)).
 - He decided not to read the evaluation questions. So no person has checked them, and the [evaluation page](../evaluation/README.md) says so.
