@@ -52,7 +52,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run test:e2e
       - if: failure()
         uses: actions/upload-artifact@v7
