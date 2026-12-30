@@ -3,7 +3,7 @@
   "info": {
     "title": "Docs Answers",
     "version": "1",
-    "description": "Every error has the form `{ error: { code, message, details? } }`. There is no login: it is made for one person on one computer."
+    "description": "Every error has the form `{ error: { code, message, details? } }`. There is no login: it is made for one person on one computer. Any request can get 403 `unknown_host` (use localhost) or 403 `cross_site` (sent by another website)."
   },
   "components": {
     "schemas": {}
@@ -272,7 +272,7 @@
       },
       "post": {
         "summary": "Add a document",
-        "description": "The document can be found as soon as this request ends, which can take many seconds for a long text. Vector search reads the first 512 tokens of each passage, which in English is nearly always all of it; full text search reads everything. Errors: 400 `invalid_request`, `empty_text`, `blank_title`, `nul_character`, `not_utf8`, `pdf_not_supported`; 409 `already_added` (`details.id` is the document with this text); 413 `text_too_large`, `too_many_passages`; 409 `too_many_documents`.",
+        "description": "The document can be found as soon as this request ends, which can take many seconds for a long text. Vector search reads the first 512 tokens of each passage, which in English is nearly always all of it; full text search reads everything. There can be at most 100 documents, and 1,000 passages in each: a passage ends at each heading and after 1,000 characters at the latest. Errors: 400 `invalid_request`, `empty_text`, `blank_title`, `nul_character`, `not_utf8`, `pdf_not_supported`; 409 `already_added` (`details.id` is the document with this text); 413 `text_too_large`, `too_many_passages`; 409 `too_many_documents`.",
         "requestBody": {
           "required": true,
           "content": {

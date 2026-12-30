@@ -5,20 +5,29 @@ import { prepareDocuments } from './documents.ts'
 import { createEmbedder } from './embedder.ts'
 import { migrate } from './migrate.ts'
 
-const config = readConfig() // First: a wrong configuration must stop the start.
-const embedder = await createEmbedder()
+/** Never prints the whole error: it can hold document text, or the password of the database. */
+function fail(message: string, error: unknown): never {
+  console.error(message, loggable(error as Error))
+  process.exit(1)
+}
 
+const config = readConfig() // First: a wrong configuration must stop the start.
+
+// Without time limits: another process may be migrating or preparing the documents.
+const setup = createPool(config.databaseUrl, {})
 try {
-  // Without time limits: another process may be migrating or preparing the documents.
-  const setup = createPool(config.databaseUrl, {})
+  await setup.query('SELECT 1')
+} catch (error) {
+  fail('The database cannot be used. Check DATABASE_URL and that the database runs.', error)
+}
+
+const embedder = await createEmbedder()
+try {
   await migrate(setup)
-  console.log('Preparing the documents. The first start can take a minute or more.')
   await prepareDocuments({ pool: setup, embedder })
   await setup.end()
 } catch (error) {
-  // Never the whole error: it can hold document text, or the password of the database.
-  console.error('The start failed:', loggable(error as Error))
-  process.exit(1)
+  fail('The start failed.', error)
 }
 
 const pool = createPool(config.databaseUrl)

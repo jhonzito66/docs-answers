@@ -146,7 +146,10 @@ async function replaceDocument({ pool, embedder }: DocumentDeps, id: string, inp
  * part, but only one writes.
  */
 export async function prepareDocuments({ pool, embedder }: DocumentDeps): Promise<void> {
-  if (!(await countDocuments(pool))) await addBundledDocuments({ pool, embedder })
+  const { rows: [found] } = await pool.query(
+    'SELECT count(*)::int AS total, count(*) FILTER (WHERE index_key <> $1)::int AS old FROM documents', [INDEX_KEY])
+  if (!found.total || found.old) console.log('Preparing the documents. This can take a minute or more.')
+  if (!found.total) await addBundledDocuments({ pool, embedder })
   for (;;) {
     const { rows: [old] } = await pool.query('SELECT id, version, format, text FROM documents WHERE index_key <> $1 LIMIT 1', [INDEX_KEY])
     if (!old) return
@@ -193,7 +196,9 @@ export const documentRoutes: FastifyPluginAsyncTypebox<DocumentDeps> = async (ap
     schema: {
       summary: 'Add a document',
       description: 'The document can be found as soon as this request ends, which can take many seconds for a long text. Vector search ' +
-        `reads the first 512 tokens of each passage, which in English is nearly always all of it; full text search reads everything. Errors: ${inputErrors}; ` +
+        'reads the first 512 tokens of each passage, which in English is nearly always all of it; full text search reads everything. ' +
+        `There can be at most ${limits.documents} documents, and ${limits.passagesPerDocument.toLocaleString('en')} passages in each: a passage ends at ` +
+        `each heading and after 1,000 characters at the latest. Errors: ${inputErrors}; ` +
         '409 `too_many_documents`.',
       body: documentInputSchema,
       response: { 201: documentSummarySchema, ...errors },

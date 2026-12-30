@@ -32,6 +32,13 @@ test('needs a database, and listens on this computer only', () => {
   assert.deepEqual({ host, port }, { host: '127.0.0.1', port: 3200 })
 })
 
+test('the port is checked at once', () => {
+  for (const PORT of ['0', '65536', '-1', '3200.5', '1e3', 'abc', ' ']) {
+    assert.throws(() => readConfig({ DATABASE_URL, PORT }), { message: 'PORT must be a whole number from 1 to 65535' }, PORT)
+  }
+  for (const PORT of ['1', '65535']) assert.equal(readConfig({ DATABASE_URL, PORT }).port, Number(PORT))
+})
+
 test('the server does not start in live mode without a key', () => {
   const main = fileURLToPath(new URL('../../src/main.ts', import.meta.url))
   // Nothing listens on port 1: if the check were missing, the start would fail with another message.

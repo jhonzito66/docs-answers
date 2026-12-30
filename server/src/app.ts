@@ -11,7 +11,9 @@ export type Deps = DocumentDeps & { mode: Meta['mode'] }
 /** What may be logged of an unexpected error. Its message, and "detail" from PostgreSQL, can hold the text of a document. */
 export function loggable(error: Error & { code?: string }) {
   if (error instanceof pg.DatabaseError) return { code: error.code, constraint: error.constraint }
-  const at = error.stack?.split('\n').filter((line) => /^\s+at /.test(line)).slice(0, 5)
+  // The stack starts with the message, and a line of the message can look like a line of code.
+  const stack = error.stack?.includes(error.message) ? error.stack.replace(error.message, '') : undefined
+  const at = stack?.split('\n').filter((line) => /^\s+at /.test(line)).slice(0, 5)
   return { name: error.name, code: error.code, at }
 }
 
@@ -73,6 +75,12 @@ export function createApp(deps: Deps, log?: { write(line: string): void }) {
     throw new HttpError(404, 'not_found', 'This address does not exist.')
   })
 
+  // close() ends the connections that are idle at that moment. Without this, a browser that was still waiting for an answer
+  // would then keep its connection, and the server, open.
+  app.addHook('preClose', async () => {
+    setInterval(() => app.server.closeIdleConnections(), 200).unref()
+  })
+
   app.addHook('onRequest', async (request, reply) => {
     reply.headers({
       'X-Content-Type-Options': 'nosniff',
@@ -109,7 +117,8 @@ export function createApp(deps: Deps, log?: { write(line: string): void }) {
       info: {
         title: 'Docs Answers',
         version: '1',
-        description: 'Every error has the form `{ error: { code, message, details? } }`. There is no login: it is made for one person on one computer.',
+        description: 'Every error has the form `{ error: { code, message, details? } }`. There is no login: it is made for one person on one computer. ' +
+          'Any request can get 403 `unknown_host` (use localhost) or 403 `cross_site` (sent by another website).',
       },
     },
   })

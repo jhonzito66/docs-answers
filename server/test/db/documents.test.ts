@@ -3,7 +3,9 @@ import { spawn } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { readdirSync } from 'node:fs'
+import { Agent, request } from 'node:http'
 import { after, beforeEach, test, type TestContext } from 'node:test'
+import { setTimeout } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
 import { createApp } from '../../src/app.ts'
@@ -308,6 +310,8 @@ test('preparing again does not touch a document that another process replaces or
   assert.equal(await count('passages'), 0)
 })
 
+// It cannot see a change of MAX_TOKENS, or of how a vector is made from the model's output (which token, the scaling), in
+// embedder.ts. Those need a new number in INDEX_KEY too.
 test('the index key changes with the passages and with the text for the model', async () => {
   const hash = createHash('sha256')
   whileEmbedding = (texts) => void hash.update(JSON.stringify(texts))
@@ -429,13 +433,32 @@ test('the logs never hold document text, also after an error', async () => {
   } finally {
     await pool.query('ALTER TABLE documents DROP CONSTRAINT no_more')
   }
-  whileEmbedding = ([text]) => { throw new Error(`Cannot read ${text}`) }
+  whileEmbedding = ([text]) => { throw new Error(`Cannot read ${text}\n    at ${secret} (secret.js:1)`) }
   await assertError(call('POST', '/documents', document({ text: `${secret} 3` })), 500, 'internal')
 
   assert.match(logged, /"err":\{"code":"23514","constraint":"no_more"\}/)
   assert.match(logged, /"err":\{"name":"Error","at":\[/)
   assert.match(logged, /"url":"\/api\/v1\/documents"/)
   assert.doesNotMatch(logged, /Secret/)
+})
+
+test('a stop during an addition finishes it, then ends in spite of the open connection', { timeout: 5_000 }, async (t) => {
+  const server = createApp({ pool, embedder, mode: 'passages' })
+  const agent = new Agent({ keepAlive: true })
+  t.after(() => agent.destroy())
+  const address = await server.listen({ host: '127.0.0.1', port: 0 })
+  let closed: Promise<unknown> | undefined
+  whileEmbedding = async () => {
+    closed = server.close()
+    await setTimeout(100) // close() looks for idle connections now, and this one is not idle yet.
+  }
+  const outgoing = request(`${address}/api/v1/documents`, { agent, method: 'POST', headers: { 'content-type': 'application/json' } })
+  outgoing.end(JSON.stringify(document()))
+  const [response] = await once(outgoing, 'response')
+  response.resume()
+  assert.equal(response.statusCode, 201)
+  await closed
+  assert.equal(await count('documents'), 1)
 })
 
 test('the OpenAPI file is the committed one and lists every route', async (t) => {
