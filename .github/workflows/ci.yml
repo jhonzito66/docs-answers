@@ -8,9 +8,6 @@ on:
 permissions:
   contents: read
 
-env:
-  ONNXRUNTIME_NODE_INSTALL: skip # Its install script would download GPU files on Linux x64.
-
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -24,7 +21,7 @@ jobs:
         ports:
           - 127.0.0.1:15434:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d docs_answers_test"
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d docs_answers_test"
           --health-interval 2s
           --health-timeout 5s
           --health-retries 15
