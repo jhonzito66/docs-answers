@@ -11,8 +11,7 @@ COPY server/package.json server/
 COPY web/package.json web/
 RUN npm ci --workspace web
 COPY web web
-# shortcut: there is no page before T12, remove the condition then.
-RUN if [ -f web/index.html ]; then npm run build; else mkdir web/dist; fi
+RUN npm run build
 
 FROM node:26-slim AS packages
 # On x64, its install script would download files for a graphics card.

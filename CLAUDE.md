@@ -19,7 +19,8 @@ Search finds passages, a model may write an answer from them, and code proves th
 
 - **A quote on screen is a slice of a stored document.** It is never text from the model. If code cannot find it, it is not shown.
 - **No key, no generated answer.** The app shows the passages it found and says so. Never write a sample answer by hand.
-- **Document text and model output are untrusted.** Show both as text, never as HTML or rendered Markdown.
+- **Document text and model output are untrusted.** Insert both only as text nodes, never as HTML. The Markdown of a
+  document gives structure (titles, lists, code); links and images in it do nothing.
 - **The questions come before the search.** Do not change a question, a label or a setting after seeing a held-out result. If a
   label is wrong, report the numbers before and after.
 - **Every number has a committed result file.** It says what was measured, on how many questions, and what it cannot prove.
