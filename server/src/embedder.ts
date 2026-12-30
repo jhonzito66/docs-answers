@@ -5,6 +5,8 @@ import { InferenceSession, Tensor } from 'onnxruntime-node'
 import { ensureModelFiles, MODEL_DIRECTORY } from './model-files.ts'
 
 const DIMENSIONS = 384
+// Stored vectors depend on this and on how runBatch makes them. After a change there, raise the number in INDEX_KEY
+// (documents.ts). No test can remind you.
 const MAX_TOKENS = 512
 const BATCH_SIZE = 4 // Larger batches were not faster on a CPU and needed much more memory.
 
@@ -25,7 +27,7 @@ export async function createEmbedder(): Promise<Embedder> {
   const tokenizer = new Tokenizer(JSON.parse(await readFile(join(MODEL_DIRECTORY, 'tokenizer.json'), 'utf8')), {})
   const session = await InferenceSession.create(join(MODEL_DIRECTORY, 'model.onnx'))
 
-  async function embedBatch(texts: string[]) {
+  async function runBatch(texts: string[]) {
     const encoded = texts.map((text) => tokenizer.encode(text, { truncation: true, max_length: MAX_TOKENS }).ids)
     const width = Math.max(...encoded.map((ids) => ids.length))
     const shape = [texts.length, width]
@@ -49,6 +51,15 @@ export async function createEmbedder(): Promise<Embedder> {
       const length = Math.hypot(...vector)
       return vector.map((value) => value / length)
     })
+  }
+
+  // One batch at a time for the whole process. Several at once would block it for as long as all of them together, so that
+  // even a new database connection takes too long. A question waits for one batch of each document, not for the document.
+  let last: Promise<unknown> = Promise.resolve()
+  function embedBatch(texts: string[]) {
+    const result = last.then(() => runBatch(texts))
+    last = result.catch(() => {}) // A failed batch must not stop the next ones.
+    return result
   }
 
   return {
