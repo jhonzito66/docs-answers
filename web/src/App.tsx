@@ -60,7 +60,7 @@ function useDocument(id: string | undefined, version: number | undefined) {
     )
     return () => { isWanted = false }
   }, [id, version, attempt])
-  return [id ? loaded : undefined, () => setAttempt(attempt + 1)] as const
+  return [id ? loaded : undefined, () => setAttempt((now) => now + 1)] as const
 }
 
 export function App() {
@@ -188,6 +188,7 @@ export function App() {
       update({ ...base, step: 'done', passages: answer.passages, blocks, answer })
     } catch (error) {
       if (id === lastAsked.current) {
+        if (asFailure(error).code === 'documents_changed') retry() // The open document may be the one that changed.
         setStatus('')
         if (!found.length) setView(library)
       }

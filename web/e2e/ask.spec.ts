@@ -156,26 +156,38 @@ test('AC25: a document is added, found, replaced and removed, and an old quote i
   expect(server.calls).toHaveLength(1)
 })
 
-test('a document that changed while the answer was written gives no answer', async ({ page, server }) => {
-  const { id, version } = await add(page, 'Kiln', kiln)
-  const { open, opened } = gate()
-  server.reply = async (passages) => {
-    await opened
-    return says(passages, ['Use a brush.', 'Clean the kiln floor with a soft brush.'])
-  }
-  await page.goto('/')
-  await ask(page, 'How do I clean the kiln floor?')
-  await expect(heading(page, 'Writing an answer')).toBeVisible()
-  await expect.poll(() => server.calls.length).toBe(1)
-  await api(page, 'PUT', `/documents/${id}`, { version, title: 'Kiln', format: 'markdown', text: `New first line.\n\n${kiln}` })
-  open()
-  await expect(heading(page, 'The documents changed. Ask again.')).toBeVisible()
-  await expect(page.getByText('Use a brush.')).toHaveCount(0)
+for (const change of ['changed', 'was removed'] as const) {
+  test(`a document that ${change} while the answer was written gives no answer, and no mark`, async ({ page, server }) => {
+    const { id, version } = await add(page, 'Kiln', kiln)
+    await add(page, 'Glaze', glaze)
+    const { open, opened } = gate()
+    server.reply = async (passages) => {
+      await opened
+      return says(passages, ['Use a brush.', 'Clean the kiln floor with a soft brush.'])
+    }
+    await page.goto('/')
+    await ask(page, 'How do I clean the floor with a brush?')
+    await expect(heading(page, 'Writing an answer')).toBeVisible()
+    await expect(sheet(page).locator('[data-place]').first()).toBeVisible()
+    await expect.poll(() => server.calls.length).toBe(1)
+    if (change === 'changed') await api(page, 'PUT', `/documents/${id}`, { version, title: 'Kiln', format: 'markdown', text: `New first line.\n\n${kiln}` })
+    else await api(page, 'DELETE', `/documents/${id}`)
+    open()
+    await expect(heading(page, 'The documents changed. Ask again.')).toBeVisible()
+    await expect(page.getByText('Use a brush.')).toHaveCount(0)
+    await expect(heading(page, change === 'changed' ? 'This document changed after the search' : 'This document was removed')).toBeVisible()
+    await expect(sheet(page).locator('[data-place]')).toHaveCount(0)
 
-  await button(page, 'Ask again').click()
-  await expect(mark(page)).toHaveText('Clean the kiln floor with a soft brush.')
-  await expect(sheet(page).getByText('New first line.')).toBeVisible()
-})
+    await button(page, 'Ask again').click()
+    if (change === 'changed') {
+      await expect(mark(page)).toHaveText('Clean the kiln floor with a soft brush.')
+      await expect(sheet(page).getByText('New first line.')).toBeVisible()
+    } else {
+      await expect(heading(page, 'No passage found')).toBeVisible()
+      expect(server.calls).toHaveLength(1)
+    }
+  })
+}
 
 test('other words at the place of a quote are not marked, also if the version is the same', async ({ page, server }) => {
   const { id } = await add(page, 'Kiln', kiln)
