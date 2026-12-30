@@ -16,6 +16,7 @@
     "typecheck": "tsc",
     "lint": "oxlint --deny-warnings",
     "test": "npm test --workspace server",
+    "test:model": "npm run test:model --workspace server",
     "eval": "node server/src/eval.ts",
     "test:e2e": "npm run test:e2e --workspace web --"
   },

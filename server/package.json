@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "ls test/*/*.test.ts >/dev/null && node --test --test-concurrency=1 \"test/**/*.test.ts\""
+    "test": "ls test/unit/*.test.ts test/db/*.test.ts >/dev/null && node --test --test-concurrency=1 \"test/{unit,db}/**/*.test.ts\"",
+    "test:model": "ls test/model/*.test.ts >/dev/null && node --test \"test/model/*.test.ts\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
