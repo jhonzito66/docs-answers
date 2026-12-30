@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { canMark, cut, excerpt, findWords, flatQuote, parse, sectionName, visible } from '../src/markdown.ts'
+import { canMark, cut, type Element, excerpt, findWords, parse, placeText, sectionName, visible } from '../src/markdown.ts'
 
 const root = new URL('../../', import.meta.url)
 const read = (path: string) => readFileSync(new URL(path, root), 'utf8')
@@ -15,6 +15,8 @@ const marked = (text: string, quote: string) => {
   return visible(markdown(text)).flatMap((run) => cut(run, place, [])).filter((piece) => piece.inPlace).map((piece) => piece.text)
 }
 
+const shown = (text: string) => visible(markdown(text)).map((run) => run.text + (run.endsBlock ? ' ' : '')).join('').trim()
+
 test('every visible piece of the 20 bundled documents is the stored text at its place, and only syntax is left out', () => {
   assert.equal(files.length, 20)
   for (const name of files) {
@@ -23,9 +25,10 @@ test('every visible piece of the 20 bundled documents is the stored text at its 
     for (const run of visible(markdown(text))) {
       assert.ok(run.from >= at, `${name}: overlap at ${run.from}`)
       assert.equal(run.text, text.slice(run.from, run.to), `${name}: ${run.from}`)
-      // Words may be missing only in the sign of a note, tags, addresses, reference names, the language of a code block and list numbers.
-      const hidden = text.slice(at, run.from)
-        .replace('ℹ', '').replace(/<!--[\s\S]*?-->|<[^<>]*>|\]\([^)]*\)|\]\[[^\]]*\]|^ *\[[^\]]*\]:.*$/gm, '').replace(/(```|~~~)[^\n]*/g, '').replace(/^[\s>]*\d+\.\s/gm, '')
+      // Only these may be missing: the sign of a note, real tags and comments, addresses, list numbers, the language of a code block.
+      const hidden = text.slice(at, run.from).replace('ℹ', '').replace(/<!--[\s\S]*?-->|<\/?[a-z][^<>]*>|\]\([^)]*\)/g, '')
+        .replace(/^ *\[[^\]]*\]:\s*\S*[/#:]\S*$/gm, '').replace(/(```|~~~)[^\n]*/g, '').replace(/^[\s>]*\d+\.\s/gm, '')
+        .replace(/\]\[([^\]]*)\]/g, (all, label: string) => (text.toLowerCase().includes(`\n[${label.toLowerCase()}]:`) ? '' : all))
       assert.doesNotMatch(hidden, /[\p{L}\p{N}]/u, `${name}: text is missing before ${run.from}`)
       at = run.to
     }
@@ -57,7 +60,7 @@ test('marks in a code block, a table, after an emoji and with two equal sentence
 
 test('an entity is marked whole, and an escaped sign keeps its place', () => {
   assert.deepEqual(marked('a &lt;b&gt; c', 'lt;b'), ['<', 'b'])
-  assert.equal(marked('snake\\_case here', 'case').join(''), 'case')
+  assert.equal(marked('snake\\_case here', '_case').join(''), '_case')
 })
 
 test('a place with only syntax cannot be marked', () => {
@@ -66,6 +69,7 @@ test('a place with only syntax cannot be marked', () => {
     const from = text.indexOf(quote)
     assert.equal(canMark(markdown(text), { from, to: from + quote.length }), false)
   }
+  assert.equal(canMark(markdown('One.   Two.'), { from: 4, to: 7 }), false, 'only spaces')
 })
 
 test('HTML gives only its text, and an image only its description', () => {
@@ -76,6 +80,7 @@ test('HTML gives only its text, and an image only its description', () => {
 })
 
 test('a note keeps the places of its label and its text', () => {
+  assert.equal(shown('> 2024-12-30 50% Note: read'), '2024-12-30 50% Note: read')
   const text = '> ℹ️ Note:\n> Only once.'
   const [note] = markdown(text)
   assert.equal(note?.tag, 'note')
@@ -91,6 +96,7 @@ test('hostile texts of 200 KB do not hang the page or overflow the stack', { tim
   for (const [name, text] of Object.entries({
     quotes: '>'.repeat(200_000), stars: '*a '.repeat(66_000), brackets: '['.repeat(200_000), tags: `<div>\n${'<'.repeat(199_000)}`,
     comments: `\`\`\`js\n${'/*'.repeat(99_000)}\n\`\`\``, lists: Array.from({ length: 600 }, (_, i) => `${' '.repeat(i)}- a`).join('\n'), line: 'word '.repeat(40_000),
+    numbers: '1. '.repeat(66_000), openComments: `<div>\n${'<!--'.repeat(49_000)}`, attributes: `<div>\n${'<a b="'.repeat(33_000)}`,
   })) {
     const started = performance.now()
     visible(markdown(text))
@@ -104,20 +110,71 @@ test('words of the question are found in other forms, not in headings and not th
   assert.deepEqual(findWords(markdown(text), 'what is the timeout?', { from: 0, to: text.length }).map(({ from, to }) => text.slice(from, to)), ['timeouts'])
 })
 
+const excerptOf = (text: string, passage: string, question: string) => {
+  const from = text.indexOf(passage)
+  return excerpt(markdown(text), { from, to: from + passage.length }, question)
+}
+const joined = (pieces: { text: string }[]) => pieces.map((piece) => piece.text).join('')
+
 test('an excerpt shows the part that matches, with its words, and says that something is left out', () => {
   const text = `### Title\n\n${'Nothing to see here. '.repeat(30)}The upload **limit** is \`5\` MB. ${'More text follows here. '.repeat(30)}`
-  const pieces = excerpt(text, 'markdown', 'What is the upload limit?')
-  const shown = pieces.map((piece) => piece.text).join('')
-  assert.match(shown, /^… The upload limit is 5 MB\. .* …$/)
-  assert.ok(shown.length < 240)
+  const pieces = excerptOf(text, text, 'What is the upload limit?')
+  assert.match(joined(pieces), /^… The upload limit is 5 MB\. .* (More|text|follows|here\.) …$/)
+  assert.ok(joined(pieces).length < 240)
   assert.deepEqual(pieces.filter((piece) => piece.isWord).map((piece) => piece.text), ['upload', 'limit'])
-  assert.equal(excerpt('Short text.', 'text', 'nothing').map((piece) => piece.text).join('').trim(), 'Short text.')
+  assert.equal(joined(excerptOf('Short text.', 'Short text.', 'nothing')).trim(), 'Short text.')
 })
 
-test('a heading path and a quote are shown without their Markdown', () => {
+test('an excerpt ends after a whole word and has no empty mark', () => {
+  for (let before = 200; before < 225; before++) {
+    const text = `${'a '.repeat(before / 2)}${before % 2 ? 'b' : ''} **timeout** end of it all`
+    const pieces = excerptOf(text, text, 'timeout')
+    assert.ok(pieces.every((piece) => piece.text !== ''))
+    assert.ok(pieces.filter((piece) => piece.isWord).every((piece) => piece.text === 'timeout'))
+    assert.match(joined(pieces), /(^|\s)(a|b|timeout|end|of|it|all)\s*…?$/)
+  }
+})
+
+test('a passage from the middle of a code block keeps code as code, and the text after it as text', () => {
+  const text = '```js\nconst first = ["user"]\n\nconst limit = a *b* c\n```\n\nThe **limit** is here.\n\n```js\nmore()\n```'
+  const pieces = excerptOf(text, text.slice(text.indexOf('const limit')), 'limit')
+  assert.equal(joined(pieces).trim().replace(/\s+/g, ' '), 'const limit = a *b* c The limit is here. more()')
+  assert.deepEqual(pieces.filter((piece) => piece.isWord).map((piece) => piece.isCode), [true, false])
+})
+
+test('the words of a quote come from the whole document', () => {
+  const text = '```js\n["user"] // */* is\n```\n\nThe **limit**\nis `5`.'
+  const place = (quote: string) => ({ from: text.indexOf(quote), to: text.indexOf(quote) + quote.length })
+  assert.equal(placeText(markdown(text), place('["user"] // */* is')), '["user"] // */* is')
+  assert.equal(placeText(markdown(text), place('The **limit**\nis `5`.')), 'The limit is 5.')
+})
+
+test('an empty cell keeps its place, with and without outer pipes', () => {
+  const cells = (row: string) => {
+    const table = markdown(`| A | B | C |\n|---|---|---|\n${row}`)[0]!
+    return (table.children[1] as Element).children.map((cell) => visible([cell]).map((run) => run.text).join(''))
+  }
+  assert.deepEqual(cells('| Uploads |  | 500 MB |'), ['Uploads', '', '500 MB'])
+  assert.deepEqual(cells('| | | 500 MB |'), ['', '', '500 MB'])
+  assert.deepEqual(cells('Uploads || 500 MB'), ['Uploads', '', '500 MB'])
+  assert.deepEqual(cells('| a | b | c |'), ['a', 'b', 'c'])
+})
+
+test('text that only looks like a link, a task, a tag or a comment is shown', () => {
+  assert.equal(shown('grid[2][7] and a[i]'), 'grid[2][7] and a[i]')
+  assert.equal(shown('[Limit]: 500 (megabytes)\n\nThe [Limit] is hard.'), '[Limit]: 500 (megabytes) The [Limit] is hard.')
+  assert.equal(shown('- [x] done\n- [ ] open'), '[x] done [ ] open')
+  assert.equal(shown('<div class="x">\nif (a<b && c>d) <a href="x>y">k</a> <!-- c > d -->\n</div>').replace(/\s+/g, ' '), 'if (a<b && c>d) k')
+  assert.equal(shown('<!-- a\nb --> after it'), 'after it')
+  assert.equal(shown('See [the page][Ref] and [ref].\n\n[ref]: https://example.com/a "T"'), 'See the page and ref.')
+})
+
+test('a list keeps the number that it starts with', () => {
+  assert.equal(markdown('7. seven\n8. eight')[0]!.start, 7)
+})
+
+test('a heading path is shown without its Markdown', () => {
   assert.equal(sectionName('Server > `bodyLimit` <a id="x"></a>', 'Server'), 'bodyLimit')
   assert.equal(sectionName('Setup > 1. Install', 'Guide'), '1. Install')
   assert.equal(sectionName('Server', 'Server'), '')
-  assert.equal(flatQuote('The **limit**\nis `5`.').map((piece) => piece.text).join('').trim(), 'The limit\nis 5.')
-  assert.equal(flatQuote('<br>').map((piece) => piece.text).join(''), '<br>')
 })

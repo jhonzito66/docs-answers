@@ -37,6 +37,15 @@ export function Ask({ meta, draft, setDraft, mode, setMode, isBusy, isHome, onAs
     else onAsk(draft.trim())
   }
 
+  const choice = (
+    <fieldset disabled={!meta}>
+      <legend className="sr">Kind of search</legend>
+      {(Object.keys(searches) as SearchMode[]).map((key) => (
+        <label key={key}><input type="radio" name="search" value={key} checked={mode === key} aria-describedby={ids.search} onChange={() => setMode(key)} />{searches[key].name}</label>
+      ))}
+      <p id={ids.search} className="note">{searches[mode].note}</p>
+    </fieldset>
+  )
   return (
     <form className={isHome ? 'ask large' : 'ask'} onSubmit={(event) => { event.preventDefault(); submit() }}>
       <label htmlFor="question" className="sr">Ask your documents a question</label>
@@ -55,13 +64,7 @@ export function Ask({ meta, draft, setDraft, mode, setMode, isBusy, isHome, onAs
         {meta?.mode === 'live' && <p>Sends your question and five passages to Claude. Each question costs money.</p>}
         {length >= limit * 0.8 && <p>{length} of {limit} characters</p>}
       </div>
-      <fieldset disabled={!meta}>
-        <legend className="sr">Kind of search</legend>
-        {(Object.keys(searches) as SearchMode[]).map((key) => (
-          <label key={key}><input type="radio" name="search" value={key} checked={mode === key} aria-describedby={ids.search} onChange={() => setMode(key)} />{searches[key].name}</label>
-        ))}
-        <p id={ids.search} className="note">{searches[mode].note}</p>
-      </fieldset>
+      {isHome ? choice : <details><summary>Search: {searches[mode].name}</summary>{choice}</details>}
     </form>
   )
 }

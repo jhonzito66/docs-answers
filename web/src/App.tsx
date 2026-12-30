@@ -8,7 +8,8 @@ import { Bridge } from './Bridge.tsx'
 import { DocumentPane } from './DocumentPane.tsx'
 import { Documents, type FileResult } from './Documents.tsx'
 import { Icon } from './Icon.tsx'
-import { passagePlaces, type Place, placeName, readStatements } from './statements.ts'
+import { type Element, parse } from './markdown.ts'
+import { passagePlaces, type Place, placeKey, placeName, readStatements } from './statements.ts'
 import { describeError } from './texts.ts'
 
 export type Result = {
@@ -16,10 +17,12 @@ export type Result = {
   mode: SearchMode
   step: 'searching' | 'writing' | 'done'
   passages: FoundPassage[]
+  /** The parsed documents of the passages and quotes, by placeKey. A document that changed since is missing. */
+  blocks: Map<string, Element[]>
   answer?: Answer
   failure?: Failure
 }
-type View = { at: 'library' } | { at: 'document'; id: string } | { at: 'place'; place: Place }
+type View = { at: 'library' } | { at: 'document'; id: string; version?: number } | { at: 'place'; place: Place }
 const library: View = { at: 'library' }
 const narrow = matchMedia('(width < 62rem)')
 
@@ -33,7 +36,18 @@ function useNarrow() {
   return isNarrow
 }
 
-/** The newest version of a document. While another one loads, the old one stays. */
+/** Adds the documents of these places. One that cannot be read stays away: its places are then shown as they are stored. */
+async function parseDocuments(places: Pick<Place, 'documentId' | 'version'>[], known: Map<string, Element[]>) {
+  const blocks = new Map(known)
+  const missing = new Map(places.filter((place) => !known.has(placeKey(place))).map((place) => [placeKey(place), place]))
+  await Promise.allSettled([...missing].map(async ([key, { documentId, version }]) => {
+    const document = await call<Document>('GET', `/documents/${documentId}`)
+    if (document.version === version) blocks.set(key, parse(document.text, document.format))
+  }))
+  return blocks
+}
+
+/** The newest version of a document. While another one loads this is still the old one: compare the id. */
 function useDocument(id: string | undefined, version: number | undefined) {
   const [loaded, setLoaded] = useState<{ id: string; document?: Document; failure?: Failure }>()
   const [attempt, setAttempt] = useState(0)
@@ -69,7 +83,7 @@ export function App() {
   const lastAsked = useRef(0)
 
   const place = view.at === 'place' ? view.place : undefined
-  const [shown, retry] = useDocument(place?.documentId ?? (view.at === 'document' ? view.id : undefined), place?.version)
+  const [shown, retry] = useDocument(place?.documentId ?? (view.at === 'document' ? view.id : undefined), place?.version ?? (view.at === 'document' ? view.version : undefined))
   const { answer, passages: found } = result ?? {}
   const statements = useMemo(() => (answer?.status === 'answered' ? readStatements(answer) : []), [answer])
   const passages = useMemo(() => passagePlaces(found ?? []), [found])
@@ -109,7 +123,9 @@ export function App() {
   function returnToOrigin() {
     flushSync(() => setReading(false))
     if (view.at === 'document') return showLibrary(view.id)
-    const origin = (place && document.getElementById(place.id)) ?? main.current?.querySelector<HTMLElement>('#question')
+    const row = place && document.getElementById(place.id)
+    row?.closest('details')?.setAttribute('open', '') // A hidden row cannot take the focus.
+    const origin = row ?? main.current?.querySelector<HTMLElement>('#question')
     origin?.focus()
   }
   // On a narrow screen every way back is the Back button of the browser.
@@ -141,23 +157,26 @@ export function App() {
     }
     const base = { question, mode: using }
     setDraft(question)
-    setView(library)
+    if (place) setView({ at: 'document', id: place.documentId, version: place.version }) // It stays, without a mark.
     setStatus('Searching your documents.')
-    update({ ...base, step: 'searching', passages: [] })
+    update({ ...base, step: 'searching', passages: [], blocks: new Map() })
     let found: FoundPassage[] = []
+    let blocks: Result['blocks'] = new Map()
     try {
       found = (await call<{ passages: FoundPassage[] }>('POST', '/search', { question, mode: using })).passages
+      blocks = await parseDocuments(found, blocks)
       if (id !== lastAsked.current) return
       const first = passagePlaces(found)[0]
-      if (first) setView({ at: 'place', place: first })
+      setView(first ? { at: 'place', place: first } : library)
       if (!isLive || !first) {
         const answer: Answer = { status: first ? 'passages_only' : 'not_found', reason: first ? undefined : 'no_match', parts: [], citations: [], passages: found }
         setStatus(first ? `${found.length} ${found.length === 1 ? 'passage' : 'passages'} found.` : 'No passage found.')
-        return update({ ...base, step: 'done', passages: found, answer })
+        return update({ ...base, step: 'done', passages: found, blocks, answer })
       }
       setStatus(`${found.length} passages found. Writing an answer.`)
-      update({ ...base, step: 'writing', passages: found })
+      update({ ...base, step: 'writing', passages: found, blocks })
       const answer = await call<Answer>('POST', '/answers', { question, mode: using })
+      blocks = await parseDocuments([...answer.passages, ...answer.citations], blocks)
       if (id !== lastAsked.current) return
       const read = answer.status === 'answered' ? readStatements(answer) : []
       const source = read.flatMap((statement) => statement.sources)[0]
@@ -166,10 +185,13 @@ export function App() {
       setStatus(answer.status === 'answered'
         ? `Answer ready. ${read.length} ${read.length === 1 ? 'statement' : 'statements'}, ${read.filter((statement) => !statement.sources.length).length} without a source.`
         : answer.status === 'not_found' ? 'I don’t know.' : `${answer.passages.length} passages found.`)
-      update({ ...base, step: 'done', passages: answer.passages, answer })
+      update({ ...base, step: 'done', passages: answer.passages, blocks, answer })
     } catch (error) {
-      if (id === lastAsked.current) setStatus('')
-      update({ ...base, step: 'done', passages: found, failure: asFailure(error) })
+      if (id === lastAsked.current) {
+        setStatus('')
+        if (!found.length) setView(library)
+      }
+      update({ ...base, step: 'done', passages: found, blocks, failure: asFailure(error) })
     }
   }
   function goHome() {
@@ -198,12 +220,13 @@ export function App() {
         <ThemeButton />
       </header>
       <main ref={main} inert={isCovered}>
+        {!isHome && <h1 className="sr">Docs Answers</h1>}
         {isHome && (
           <div className="hero">
-            <h1>Ask your documents. See the exact line.</h1>
+            <h1><span>Ask your documents. </span><span>See the exact line.</span></h1>
             <p style={{ visibility: meta ? undefined : 'hidden' }}>{meta?.mode === 'passages'
-              ? 'The app finds the passages that fit your question and shows them in their document. This copy runs without a model, so it writes no answers.'
-              : 'Each statement in an answer is tied to a quote, and each quote is checked against the stored document. If your documents do not say, the app tells you so.'}</p>
+              ? 'The app finds the passages that fit your question and shows them in their document. This copy runs without Claude, so it writes no answers.'
+              : 'Every quote in an answer is checked against the stored document. A statement without a quote is marked. If no source can be checked, the app says “I don’t know”.'}</p>
           </div>
         )}
         <Ask {...{ meta, draft, setDraft, mode, setMode, isBusy, isHome }} onAsk={(question) => void ask(question)} />
@@ -231,13 +254,13 @@ export function App() {
           </section>
         )}
         {result && meta && (
-          <AnswerView {...{ result, statements, passages, documents, meta, heading, isNarrow }} active={place} onShow={show} onOpen={(next) => openDocument({ at: 'place', place: next })}
+          <AnswerView {...{ result, statements, passages, meta, heading, isNarrow }} active={place} onShow={show} onOpen={(next) => openDocument({ at: 'place', place: next })}
             canHover={() => !pane.current?.contains(document.activeElement)} onAgain={() => void ask(result.question, result.mode)} onMeaning={searchByMeaning} />
         )}
       </main>
       <aside aria-label="Documents">
         {view.at === 'library' ? (
-          <Documents {...{ documents, files, setFiles, setStatus }} limits={meta?.limits} reload={loadDocuments} litId={isHome ? shownExamples[example]?.documentId : undefined}
+          <Documents {...{ documents, files, setFiles, setStatus }} limits={meta?.limits} reload={loadDocuments} hasFailed={!!setupFailure} onRemoved={(id) => setDocuments((all) => all?.filter((document) => document.id !== id))} litId={isHome ? shownExamples[example]?.documentId : undefined}
             onOpen={(id) => openDocument({ at: 'document', id })} />
         ) : (
           <DocumentPane ref={pane} loaded={shown} onRetry={retry} id={place?.documentId ?? (view.at === 'document' ? view.id : '')} place={place} question={result?.question ?? ''}

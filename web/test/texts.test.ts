@@ -30,7 +30,7 @@ test('every error of a question has its own text', () => {
 test('every error of a file has its own text', () => {
   const found = codes('/api/v1/documents', 'post').filter((code) => code !== 'too_many_passages') // The server knows the number.
   assert.ok(found.length >= 11, found.join(' '))
-  for (const code of [...found, 'wrong_type', 'internal', 'no_reply']) {
+  for (const code of [...found, 'wrong_type', 'unreadable', 'internal', 'no_reply']) {
     const text = describeFileError({ code, message: 'From the server' }, 250_001, limits)
     assert.notEqual(text, 'From the server', code)
     assert.doesNotMatch(text, /[{}]|undefined/)

@@ -11,8 +11,8 @@ export const searches: Record<SearchMode, { name: string; note: string }> = {
 
 export const notFound: Record<NonNullable<Answer['reason']>, [heading: string, text: string]> = {
   no_match: ['No passage found', 'No passage has the words of your question. Search works in English and skips words like "what" and "the". Ask with words that the document uses.'],
-  not_in_passages: ['I don’t know', 'The model read these passages and found no answer in them. Another part of your documents may still have it. Ask with words that the document uses, or open a document and look for yourself.'],
-  no_verified_citation: ['I don’t know', 'The model wrote an answer, but none of its sources could be found in your documents. So the answer is not shown. You can read the passages below.'],
+  not_in_passages: ['I don’t know', 'Claude read these passages and found no answer in them. Another part of your documents may still have it. Ask with words that the document uses, or open a document and look for yourself.'],
+  no_verified_citation: ['I don’t know', 'Claude wrote an answer, but none of its sources could be found in your documents. So the answer is not shown. You can read the passages below.'],
 }
 
 const unreadable = ['This question could not be read', 'Type it again, as plain text.'] as const
@@ -46,6 +46,7 @@ const fileErrors: Record<string, string> = {
   wrong_type: 'Only .md and .txt files can be added.',
   text_too_large: 'This file has {size} KB. The limit is {limit} KB. Split it into smaller files.',
   empty_text: 'This file has no text.',
+  unreadable: 'This file could not be read. It may have moved or changed. Choose it again.',
   not_utf8: 'This is not a text in UTF-8. Save it as UTF-8, then add it again.',
   nul_character: notText, bad_request: notText, invalid_request: notText,
   pdf_not_supported: 'This is a PDF. Save it as Markdown or plain text, then add it again.',

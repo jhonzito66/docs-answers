@@ -4,7 +4,8 @@ import { useEffect, useLayoutEffect } from 'react'
 export function drawBridge() {
   const svg = document.querySelector<SVGElement>('.bridge')
   if (!svg) return
-  const from = document.querySelector('[data-bridge=from]')?.getBoundingClientRect()
+  const row = document.querySelector('[data-bridge=from]')
+  const from = row?.checkVisibility() ? row.getBoundingClientRect() : undefined // Not a row in closed details.
   const to = document.querySelector('[data-bridge=to]')
   const scroller = to?.closest('.scroll')?.getBoundingClientRect()
   svg.classList.toggle('on', !!(from && scroller))
@@ -30,10 +31,12 @@ export function Bridge() {
   useEffect(() => {
     // Scroll events of the two sides do not bubble, but they can be captured.
     addEventListener('scroll', drawBridge, { capture: true, passive: true })
+    addEventListener('toggle', drawBridge, { capture: true }) // Opened details move the rows below.
     addEventListener('resize', drawBridge)
     document.fonts.addEventListener('loadingdone', drawBridge)
     return () => {
       removeEventListener('scroll', drawBridge, { capture: true })
+      removeEventListener('toggle', drawBridge, { capture: true })
       removeEventListener('resize', drawBridge)
       document.fonts.removeEventListener('loadingdone', drawBridge)
     }

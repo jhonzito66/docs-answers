@@ -74,12 +74,13 @@ Both are variable fonts, latin only, served by the app. Other scripts use the fo
 **Wide, from 62rem (992 px).** The page itself does not scroll. Left: up to 37.5rem, scrolls alone. Then a gap of 5.5rem, only for the ribbon. Right: the
 sheet, to the edges of the window, with a bar and its own scroll. Below 80rem the left side is 26rem and the gap 3.5rem.
 
-**Narrow, below 62rem.** One column and no ribbon: there is no gap to cross. **The quote stands under its statement, without a tap**, in one flow without its
-Markdown. "Read it in Server" opens the
+**Narrow, below 62rem.** One column and no ribbon: there is no gap to cross. **The quote stands under its statement, without a tap**, in one flow. Its words come
+from the parsed document, so code stays code; if that version is gone, it is the stored text. "Read it in Server" and the name of the section open the
 document over the page. "Back" and the Back button of the browser return to the same row. The address never holds the question. At 200% zoom,
 a 1440 px window gets this layout.
 
 Nothing scrolls sideways from 320 px. Long lines of code and long words wrap, so a mark is never outside the visible width.
+Only a code block with a drawing made of lines (`─│┌`) scrolls sideways, because wrapping destroys it.
 
 ## The ribbon
 
@@ -102,11 +103,13 @@ Markdown is shown as a document: headings, lists, tables, code blocks with quiet
 is shown, and no image loads. **A link is only its text: it cannot be clicked and its address is not shown.** A plain text file is one block with its own line breaks.
 
 **How positions stay exact.** A quote is two positions in the stored text. [`@lezer/markdown`](https://github.com/lezer-parser/markdown) gives a tree in which every node has
-its start and end in that same text. We keep each visible piece as `{ from, to, text }` and leave out only syntax: `#`, `**`, backticks, addresses. A
+its start and end in that same text. We keep each visible piece as `{ from, to, text }` and leave out only syntax: `#`, `**`, backticks, real tags and comments, addresses of links. So every other letter and digit is on the screen: `grid[2][7]` is no link if nothing defines `[7]`. A
 quote marks each piece that it touches. If it crosses bold, code and a link, it becomes several marks that look like one. The test: in all 20 bundled
 documents every piece equals the stored text at its place, and every quote of the evaluation has visible text.
 
 A quote can lie only in syntax, such as the address of a link. Then nothing can be marked, and the app says so and shows the quote.
+
+Excerpts and quotes on the left are cut from the parsed whole document too. A passage alone can start in the middle of a code block, and would be read wrongly.
 
 **Passages** show the part with the most words of the question, with these words in `word`. The app compares simple word stems, so it can mark a little more or less than the
 search used.
@@ -116,6 +119,7 @@ search used.
 | State | Left | Sheet |
 |---|---|---|
 | Loading | The form works only when the setup has arrived | "Loading documents..." |
+| Setup failed | Notice with "Try again" | "The documents could not be loaded." |
 | First screen | What the app does, form, three examples | Library, one row joined to the first example |
 | Searching | "Searching your documents" | Stays, without ribbon |
 | Waiting for an answer | The five passages, and what happens | First passage |
@@ -128,7 +132,8 @@ search used.
 
 "I don't know" is large plain text. "No model" is a sentence. A failure is a box with a triangle. They never look alike.
 
-**Statements.** The server gives whole sentences in order. A list number that is a part of its own stands before the next statement. A part without a source
+**Statements.** The server gives whole sentences in order. A list number that is a part of its own stands before the next statement. So does a bare "Yes." or "No." that has
+no source or the same sources; with others it stays alone, because a source is never lent. A part without a source
 has a dashed square and "No source. Check this yourself." Two statements can have the same number. Only the chosen one is joined.
 
 **While an answer is written,** the button is off, so that one question cannot be paid twice. When the answer arrives, its first source opens,
@@ -138,8 +143,8 @@ except if the focus is in the document: somebody is reading there.
 
 | Place | Text |
 |---|---|
-| First screen | **Ask your documents. See the exact line.** Each statement in an answer is tied to a quote, and each quote is checked against the stored document. If your documents do not say, the app tells you so. |
-| The same, without a model | **Ask your documents. See the exact line.** The app finds the passages that fit your question and shows them in their document. This copy runs without a model, so it writes no answers. |
+| First screen | **Ask your documents. See the exact line.** Every quote in an answer is checked against the stored document. A statement without a quote is marked. If no source can be checked, the app says "I don't know". |
+| The same, without a model | **Ask your documents. See the exact line.** The app finds the passages that fit your question and shows them in their document. This copy runs without Claude, so it writes no answers. |
 | Mode | Uses the Claude API / Runs on this computer |
 | Button | Ask / Find passages |
 | Live note | Sends your question and five passages to Claude. Each question costs money. |
@@ -148,10 +153,10 @@ except if the focus is in the document: somebody is reading there.
 | Both | Joins the two searches. It always finds something, even if nothing fits. |
 | Waiting | **Writing an answer** Claude reads these passages. This can take up to a minute. The question may be paid for even if you close this page. |
 | Answer | **Answer** Every numbered quote is in the document. Check that it supports the statement. |
-| Passages only | **Best passages** No answer was written. This copy runs without a model. These passages match best. |
-| The same, other searches | **Closest passages** No answer was written. This copy runs without a model. These passages are the closest, but they may not fit. |
-| `not_in_passages` | **I don't know** The model read these passages and found no answer in them. Another part of your documents may still have it. Ask with words that the document uses, or open a document and look for yourself. |
-| `no_verified_citation` | **I don't know** The model wrote an answer, but none of its sources could be found in your documents. So the answer is not shown. You can read the passages below. |
+| Passages only | **Best passages** No answer was written. This copy runs without Claude. These passages match best. |
+| The same, other searches | **Closest passages** No answer was written. This copy runs without Claude. These passages are the closest, but they may not fit. |
+| `not_in_passages` | **I don't know** Claude read these passages and found no answer in them. Another part of your documents may still have it. Ask with words that the document uses, or open a document and look for yourself. |
+| `no_verified_citation` | **I don't know** Claude wrote an answer, but none of its sources could be found in your documents. So the answer is not shown. You can read the passages below. |
 | `no_match` | **No passage found** No passage has the words of your question. Search works in English and skips words like "what" and "the". Ask with words that the document uses. |
 | Hint after "Same words" | **Not what you need?** This search looks for the words of your question. If the document says it in other words, it can miss the right passage. [Search by meaning] |
 | Hint after the others | **Not what you need?** No search finds everything. Ask again with words that the document uses, or open a document and read it. |
@@ -160,6 +165,8 @@ except if the focus is in the document: somebody is reading there.
 | The same, for a passage | **This document changed after the search** The passage may have moved or may be gone, so nothing is marked. Search again to see the new text. |
 | Document removed | **This document was removed** The quote or passage that you opened is from before that. |
 | Quote only in syntax | **This quote cannot be marked** It is in a part of the document that is not shown, such as the address of a link: {quote} |
+
+After the first question the kinds of search are folded: "Search: Same words".
 
 In live mode an example only fills the question, because a click must not cost money by surprise. Without a model it searches at once.
 "Search by meaning" does the same: in live mode it changes the choice, and the person asks.
@@ -193,7 +200,7 @@ If there are passages, "The passages below are complete." follows.
 
 ## Library
 
-Each row: title, "Example" or "Added 30 December", and Remove. Above it: "20 of 100", the limits, and "Add documents".
+Each row: title, "Added 30 December" for a document of the person, and Remove. Above it: "20 example documents, 0 of your own.", the limits, and "Add documents".
 
 **Adding.** The button takes several `.md` and `.txt` files. They are sent one after another, and each has its own result: Waiting, Adding, Added, Not added with the reason. One refused
 file does not stop the next. After 3 seconds: "Adding. A long text takes about 10 seconds." There is no percentage, because the server gives none. The results stay until the next choice.
@@ -204,6 +211,7 @@ file does not stop the next. After 3 seconds: "Adding. A long text takes about 1
 | `text_too_large` | This file has {n} KB. The limit is 200 KB. Split it into smaller files. |
 | `too_many_passages` | the message of the server, which has the number |
 | `empty_text` | This file has no text. |
+| cannot be read | This file could not be read. It may have moved or changed. Choose it again. |
 | `not_utf8` | This is not a text in UTF-8. Save it as UTF-8, then add it again. |
 | `nul_character`, `bad_request`, `invalid_request` | This is not a text file. |
 | `pdf_not_supported` | This is a PDF. Save it as Markdown or plain text, then add it again. |

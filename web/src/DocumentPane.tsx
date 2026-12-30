@@ -3,7 +3,7 @@ import type { Document } from '../../server/src/schema.ts'
 import type { Failure } from './api.ts'
 import { drawBridge } from './Bridge.tsx'
 import { Icon } from './Icon.tsx'
-import { canMark, cut, type Element, findWords, flatQuote, type Node, parse, sectionName } from './markdown.ts'
+import { cut, type Element, findWords, type Node, parse, placeText, sectionName } from './markdown.ts'
 import { type Place, placeName } from './statements.ts'
 import { describeError } from './texts.ts'
 
@@ -31,24 +31,27 @@ export function DocumentPane({ ref, id, loaded, place, question, position, count
   useImperativeHandle(ref, () => scroller.current!)
 
   const isHere = loaded?.id === id
-  const file = loaded?.document
+  const file = isHere ? loaded.document : undefined
   const failure = isHere ? loaded.failure : undefined
   const isQuote = place?.number !== undefined
   // A position is only right in the version that was read. The text is compared too: a mark must never be on other words.
-  const isChanged = !!(isHere && file && place && (file.version !== place.version || file.text.slice(place.start, place.end) !== place.text))
-  const range = useMemo(() => (isHere && file && place && !isChanged ? { from: place.start, to: place.end } : undefined), [isHere, file, place, isChanged])
+  const isChanged = !!(file && place && (file.version !== place.version || file.text.slice(place.start, place.end) !== place.text))
+  const range = useMemo(() => (file && place && !isChanged ? { from: place.start, to: place.end } : undefined), [file, place, isChanged])
+  const isUnbroken = useMemo(() => !!file && /\S{2000}/.test(file.text), [file])
   const blocks = useMemo(() => (file ? parse(file.text, file.format) : []), [file])
   const words = useMemo(() => (range && !isQuote ? findWords(blocks, question, range) : noWords), [range, isQuote, blocks, question])
-  const isMarked = useMemo(() => !!range && canMark(blocks, range), [blocks, range])
+  const shown = useMemo(() => (range ? placeText(blocks, range) : ''), [blocks, range])
+  const isMarked = shown !== ''
 
   const lastFile = useRef<Document>(undefined)
   useLayoutEffect(() => {
     const box = scroller.current!
     const isNew = lastFile.current !== file
     lastFile.current = file
+    if (isNew) box.scrollTop = 0 // Before measuring: the place in the last document says nothing here.
     const found = placeBand(box, band.current!)
     if (!found) {
-      if (isNew || isChanged || failure || (range && !isMarked)) box.scrollTop = 0
+      if (isChanged || failure || (range && !isMarked)) box.scrollTop = 0
       return drawBridge()
     }
     const height = box.clientHeight
@@ -79,7 +82,7 @@ export function DocumentPane({ ref, id, loaded, place, question, position, count
 
   const error = failure && describeError(failure)
   const title = place?.title ?? file?.title ?? ''
-  const label = place ? `${isQuote ? `Source ${place.number}` : 'Passage'}, ${placeName(place)}${isMarked && isQuote ? `. Quote: ${flatQuote(place.text).map((piece) => piece.text).join('')}` : ''}` : title
+  const label = place ? `${isQuote ? `Source ${place.number}` : 'Passage'}, ${placeName(place)}${isMarked && isQuote ? `. Quote: ${shown}` : ''}` : title
   return (
     <>
       <div className="bar">
@@ -98,7 +101,7 @@ export function DocumentPane({ ref, id, loaded, place, question, position, count
       <section ref={scroller} className="scroll" aria-label={label || 'Document'} tabIndex={0} onKeyDown={(event) => { if (event.key === 'Escape') onLeave() }}>
         <div ref={page} className="page">
           <div ref={band} className="band" />
-          {!loaded && <p className="late note">Loading the document...</p>}
+          {!file && !failure && <p className="late note">Loading the document...</p>}
           {isChanged && place && (isQuote
             ? <Notice heading="This document changed after the answer">The quote may have moved or may be gone, so nothing is marked. This is the quote as it was:<Quote text={place.text} /></Notice>
             : <Notice heading="This document changed after the search">The passage may have moved or may be gone, so nothing is marked. Search again to see the new text.</Notice>)}
@@ -106,8 +109,8 @@ export function DocumentPane({ ref, id, loaded, place, question, position, count
           {failure?.code === 'not_found'
             ? <Notice heading="This document was removed">{place ? 'The quote or passage that you opened is from before that.' : 'Another page of this app may have removed it.'}</Notice>
             : error && <Notice heading={error.heading}>{error.text}<button type="button" className="second" onClick={onRetry}>Try again</button></Notice>}
-          {!failure && file && (
-            <article key={`${file.id} ${file.version}`} className={/\S{2000}/.test(file.text) ? 'document unbroken' : 'document'} lang="">
+          {file && (
+            <article key={`${file.id} ${file.version}`} className={isUnbroken ? 'document unbroken' : 'document'} lang="">
               {blocks.map((block, i) => {
                 const isTouched = !!range && block.to > range.from && block.from < range.to
                 return <Block key={i} node={block} place={isTouched ? range : undefined} isQuote={isQuote} words={isTouched ? words : noWords} />
@@ -154,7 +157,12 @@ const Block = memo(function Block({ node, place, isQuote, words }: BlockProps): 
 
 function Tagged({ node, children }: { node: Element; children: ReactNode }) {
   switch (node.tag) {
-    case 'pre': return <div className="code">{node.language && <span>{node.language}</span>}<pre><code>{children}</code></pre></div>
+    case 'pre': {
+      // A drawing made of lines falls apart when it wraps, so it scrolls sideways, and must then take the focus.
+      const isDrawing = /[\u2500-\u257f]/.test(node.children.map((child) => ('text' in child ? child.text : '')).join(''))
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+      return <div className={isDrawing ? 'code drawing' : 'code'}>{node.language && <span>{node.language}</span>}<pre tabIndex={isDrawing ? 0 : undefined}><code>{children}</code></pre></div>
+    }
     case 'plain': return <div className="plain">{children}</div>
     case 'note': return <div className="aside">{children}</div>
     case 'label': return <strong className="label">{children}</strong>

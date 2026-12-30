@@ -81,11 +81,12 @@ main > * { margin-left: 2.5rem; }
 main > .rows, .read .rows { margin-left: 0; }
 
 .hero { padding: 2.25rem 0 2rem; }
+.hero h1 span { display: block; }
 .hero h1 { font-size: 3.125rem; line-height: 1.04; font-weight: 740; letter-spacing: -.035em; text-wrap: balance; }
 .hero p { max-width: 33rem; margin-top: 1.1rem; color: var(--quiet); font-size: 1.0625rem; line-height: 1.6; text-wrap: pretty; }
 
 .field { display: flex; align-items: flex-end; gap: .75rem; padding: .55rem .55rem .55rem 1.1rem; border: 1px solid var(--edge); border-radius: 12px; background: var(--page); }
-.field:focus-within { outline: 2.5px solid var(--line); outline-offset: -1px; }
+.field:focus-within { outline: 2.5px solid var(--line); outline-offset: -2.5px; }
 .field .primary:focus-visible { outline-color: var(--ink); }
 .ask textarea { display: block; width: 100%; min-width: 0; max-height: 10rem; padding: .6rem 0; border: 0; outline: 0; resize: none; background: none; font-size: 1.0625rem; font-weight: 600; line-height: 1.45; field-sizing: content; overflow-wrap: anywhere; }
 .ask textarea::placeholder { color: var(--quiet); opacity: 1; font-weight: 450; }
@@ -96,6 +97,9 @@ main > .rows, .read .rows { margin-left: 0; }
 .ask label:has(:checked) { font-weight: 650; }
 .ask .note { margin: .5rem 0 0 1.1rem; font-size: .8125rem; }
 .ask fieldset .note { width: 100%; margin: 0; }
+.ask details { margin: .5rem 0 0 1.1rem; font-size: .8125rem; }
+.ask summary { width: fit-content; min-height: 1.75rem; color: var(--quiet); cursor: pointer; }
+.ask details fieldset { margin: 0; }
 .problem { display: flex; align-items: center; gap: .4rem; font-size: .875rem; font-weight: 600; }
 .problem:not(:empty) { margin-top: .6rem; }
 .ask .problem { margin-left: 1.1rem; }
@@ -178,7 +182,6 @@ aside { grid-area: 1 / 3 / 3; display: flex; flex-direction: column; min-width: 
 /* Kerning in one word of 200 KB, such as an embedded file, takes the browser many seconds. */
 .unbroken { font-kerning: none; }
 /* Code shows its own characters: "=>" must not become an arrow. */
-code { font-variant-ligatures: none; }
 .document > * { margin: 0 0 1.05em; }
 .document > :first-child { margin-top: 0; }
 .document :is(h1, h2, h3, h4, h5, h6) { line-height: 1.25; font-weight: 680; letter-spacing: -.012em; text-wrap: balance; }
@@ -199,6 +202,9 @@ code { font-variant-ligatures: none; }
 .code pre { margin: 0; padding: 1.6rem 1.15rem 1rem; white-space: pre-wrap; }
 .code pre:only-child { padding-top: 1rem; }
 .code code { padding: 0; background: none; font-size: .8125rem; line-height: 1.7; }
+/* After the rules with "font", which would turn them on again. */
+:is(.document, .excerpt) code { font-variant-ligatures: none; }
+.drawing pre { overflow-x: auto; white-space: pre; }
 .plain { white-space: pre-wrap; }
 .comment { color: var(--t-comment); }
 .string { color: var(--t-string); }
@@ -218,6 +224,7 @@ mark { padding: .14em 0; background: linear-gradient(var(--mark), var(--mark)) 0
 @keyframes draw { from { background-size: 0% 100%; } }
 
 /* The library */
+.library > .problem:not(:empty) { margin: 0 1.5rem 1.25rem 2.5rem; }
 .library { padding-bottom: 4rem; }
 .libraryhead { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.4rem 1.5rem 1.1rem 2.5rem; }
 .libraryhead h2 { font-size: 1.375rem; font-weight: 720; letter-spacing: -.02em; }
@@ -264,7 +271,8 @@ mark { padding: .14em 0; background: linear-gradient(var(--mark), var(--mark)) 0
   .hero { padding: 1rem 0 1.5rem; }
   .hero h1 { font-size: 2.375rem; }
   .hero p { font-size: 1rem; }
-  .ask label { min-height: 2.75rem; }
+  .ask label, .ask summary { min-height: 2.75rem; }
+  .ask summary { padding-top: .8rem; }
   .examples h2, .read summary { margin-left: 1rem; }
   .examples button { padding: .7rem 1rem; }
   .examples [data-bridge], .documents .on, .row.on:has(.proof) { background: none; box-shadow: none; }

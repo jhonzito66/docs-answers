@@ -1,16 +1,15 @@
-import { type FocusEventHandler, memo, type PointerEventHandler, type Ref, useRef } from 'react'
-import type { DocumentSummary, Meta } from '../../server/src/schema.ts'
+import { type FocusEventHandler, memo, type PointerEventHandler, type Ref, useRef, useState } from 'react'
+import type { Meta } from '../../server/src/schema.ts'
 import type { Result } from './App.tsx'
 import { Icon } from './Icon.tsx'
-import { excerpt, type FlatPiece, flatQuote, sectionName } from './markdown.ts'
-import { type Place, type Statement } from './statements.ts'
+import { type Element, excerpt, placeText, sectionName } from './markdown.ts'
+import { type Place, placeKey, type Statement } from './statements.ts'
 import { describeError, notFound } from './texts.ts'
 
 type Props = {
   result: Result
   statements: Statement[]
   passages: Place[]
-  documents?: DocumentSummary[]
   meta: Meta
   heading: Ref<HTMLHeadingElement>
   isNarrow: boolean
@@ -31,7 +30,7 @@ function headingOf({ step, answer, ...result }: Result, isClosest: boolean): [he
   if (answer?.reason) return [...notFound[answer.reason]]
   const heading = isClosest ? 'Closest passages' : 'Best passages'
   if (result.failure) return [heading]
-  return [heading, `No answer was written. This copy runs without a model. ${isClosest ? 'These passages are the closest, but they may not fit.' : 'These passages match best.'}`]
+  return [heading, `No answer was written. This copy runs without Claude. ${isClosest ? 'These passages are the closest, but they may not fit.' : 'These passages match best.'}`]
 }
 
 export function AnswerView(props: Props) {
@@ -62,7 +61,7 @@ export function AnswerView(props: Props) {
       )}
       {statements.length > 0 && <Statements {...props} />}
       {passages.length > 0 && (answer?.status === 'answered'
-        ? <details className="read"><summary>The passages that Claude read ({passages.length})</summary><PassageList {...props} /></details>
+        ? <ReadPassages {...props} />
         : <>{isUnknown && <h3 className="sub">The passages that Claude read</h3>}<PassageList {...props} /></>)}
       {answer?.status === 'passages_only' && (
         <div className="hint">
@@ -77,6 +76,12 @@ export function AnswerView(props: Props) {
       )}
     </>
   )
+}
+
+/** Open at first if somebody already reads one of them: its row must be there. */
+function ReadPassages(props: Props) {
+  const [isOpen] = useState(!!props.active && !props.active.number)
+  return <details className="read" open={isOpen}><summary>The passages that Claude read ({props.passages.length})</summary><PassageList {...props} /></details>
 }
 
 /** A mouse that only crosses a row must not move the document. */
@@ -96,7 +101,7 @@ function sourceProps({ active, onShow, onOpen }: Props, place: Place) {
 }
 
 function Statements(props: Props) {
-  const { statements, active, isNarrow } = props
+  const { result, statements, active, isNarrow } = props
   const hover = useHover(props)
   return (
     <ol className="rows">
@@ -108,8 +113,8 @@ function Statements(props: Props) {
             {!sources.length && <p className="unsupported"><span className="number" />No source. Check this yourself.</p>}
             {isNarrow ? sources.map((source) => (
               <div className="proof" key={source.id}>
-                <blockquote><Flat pieces={flatQuote(source.text)} /></blockquote>
-                <button {...sourceProps(props, source)}><span className="number">{source.number}</span><span>Read it in {source.title}</span><Icon name="right" /></button>
+                <blockquote><span>{quoteText(source, result.blocks.get(placeKey(source)))}</span></blockquote>
+                <button {...sourceProps(props, source)}><span className="number">{source.number}</span><span className="where">Read it in <b>{source.title}</b> <span>{sectionName(source.heading, source.title)}</span></span><Icon name="right" /></button>
               </div>
             )) : sources.length > 0 && (
               <div className="sources">
@@ -128,7 +133,7 @@ function Statements(props: Props) {
 }
 
 function PassageList(props: Props) {
-  const { passages, active, documents, result } = props
+  const { passages, active, result } = props
   const hover = useHover(props)
   return (
     <ol className="rows">
@@ -138,7 +143,7 @@ function PassageList(props: Props) {
           <li key={place.id} className={isOn ? 'row on' : 'row'} data-bridge={isOn ? 'from' : undefined} {...hover(isOn ? undefined : place)}>
             <button className="passage" {...sourceProps(props, place)}>
               <PlaceName place={place} />
-              <Excerpt text={place.text} format={documents?.find((document) => document.id === place.documentId)?.format ?? 'markdown'} question={result.question} />
+              <Excerpt place={place} blocks={result.blocks.get(placeKey(place))} question={result.question} />
             </button>
           </li>
         )
@@ -149,10 +154,17 @@ function PassageList(props: Props) {
 
 const PlaceName = ({ place }: { place: Place }) => <span className="where"><b>{place.title}</b> <span>{sectionName(place.heading, place.title)}</span></span>
 
-const Excerpt = memo(({ text, format, question }: { text: string; format: 'markdown' | 'text'; question: string }) =>
-  <span className="excerpt"><Flat pieces={excerpt(text, format, question)} /></span>)
+const inOneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+/** The words as the document shows them. Without that version of the document: as they are stored. */
+const quoteText = (place: Place, blocks?: Element[]) => (blocks && placeText(blocks, { from: place.start, to: place.end })) || inOneLine(place.text)
 
-const Flat = ({ pieces }: { pieces: FlatPiece[] }) => pieces.map(({ text, isCode, isWord }, i) => {
-  const content = isWord ? <b className="word">{text}</b> : text
-  return isCode ? <code key={i}>{content}</code> : <span key={i}>{content}</span>
+const Excerpt = memo(({ place, blocks, question }: { place: Place; blocks?: Element[]; question: string }) => {
+  const pieces = blocks ? excerpt(blocks, { from: place.start, to: place.end }, question) : []
+  if (!pieces.some((piece) => piece.text.trim())) return <span className="excerpt">{inOneLine(place.text).slice(0, 220)}</span>
+  return (
+    <span className="excerpt">{pieces.map(({ text, isCode, isWord }, i) => {
+      const content = isWord ? <b className="word">{text}</b> : text
+      return isCode ? <code key={i}>{content}</code> : <span key={i}>{content}</span>
+    })}</span>
+  )
 })

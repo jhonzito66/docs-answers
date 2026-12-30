@@ -14,12 +14,18 @@ type Range = { from: number; to: number }
 type Syntax = NonNullable<ReturnType<typeof markdown.parse>['topNode']>
 
 const markdown = parser.configure(GFM)
-const syntax = new Set(['HeaderMark', 'EmphasisMark', 'CodeMark', 'LinkMark', 'LinkTitle', 'LinkLabel', 'LinkReference', 'ListMark', 'QuoteMark', 'CodeInfo',
-  'TableDelimiter', 'StrikethroughMark', 'TaskMarker', 'HTMLTag', 'Comment', 'CommentBlock', 'ProcessingInstruction', 'ProcessingInstructionBlock'])
+const syntax = new Set(['HeaderMark', 'EmphasisMark', 'CodeMark', 'ListMark', 'QuoteMark', 'CodeInfo', 'TableDelimiter', 'StrikethroughMark',
+  'HTMLTag', 'Comment', 'ProcessingInstruction'])
+/** Left out only in a link that has an address: "grid[2][7]" and "[draft]" look like links to the parser. */
+const linkSyntax = new Set(['LinkMark', 'LinkLabel', 'LinkTitle'])
+/** Comments and tags in a block of HTML. "a<b && c>d" is no tag. The limit stops a text of 50,000 open comments from taking minutes. */
+const htmlSyntax = /<!--[\s\S]{0,20000}?-->|<\?[\s\S]{0,20000}?\?>|<![a-z][^<>]*>|<\/?[a-z][\w:-]*(?:\s+[\w:@.-]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'=<>`]+))?)*\s*\/?>/gi
 const inlineTags: Record<string, Tag> = { Emphasis: 'em', StrongEmphasis: 'strong', InlineCode: 'code', Strikethrough: 's' }
 const entities: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&nbsp;': '\u00a0' }
 /** A hostile text can nest a hundred thousand quotes. Deeper than this it is shown as it is written. */
 const deepest = 24
+/** A hundred list or quote signs in one line. The parser would need many seconds, so the document is shown as plain text. */
+const absurd = /^(?:[ \t]*(?:>|(?:[-*+]|\d{1,9}[.)])[ \t])){100}/m
 
 function childrenOf(node: Syntax): Syntax[] {
   const children = []
@@ -30,18 +36,36 @@ function childrenOf(node: Syntax): Syntax[] {
 export function parse(text: string, format: 'markdown' | 'text'): Element[] {
   const run = (from: number, to: number): Run => ({ from, to, text: text.slice(from, to) })
   const element = (tag: Tag, { from, to }: Range, children: Node[]): Element => ({ tag, from, to, children })
-  if (format === 'text') return [element('plain', { from: 0, to: text.length }, [run(0, text.length)])]
+  if (format === 'text' || absurd.test(text)) return [element('plain', { from: 0, to: text.length }, [run(0, text.length)])]
+
+  const top = markdown.parse(text).topNode
+  const labelOf = (node: Syntax) => {
+    const [first, second] = node.getChildren('LinkMark')
+    const label = node.getChild('LinkLabel')
+    const written = label && label.to - label.from > 2 ? text.slice(label.from + 1, label.to - 1) : text.slice(first?.to, second?.from)
+    return written.trim().replace(/\s+/g, ' ').toLowerCase()
+  }
+  const addresses = new Set<string>()
+  const used = new Set<string>()
+  top.cursor().iterate(({ name, node }) => {
+    if (name === 'LinkReference') {
+      const url = node.getChild('URL')
+      // "[Limit]: 500 (megabytes)" has the form of an address, and is none.
+      if (url && /[/#:]|\.[a-z]/i.test(text.slice(url.from, url.to))) addresses.add(labelOf(node))
+    } else if ((name === 'Link' || name === 'Image') && !node.getChild('URL')) used.add(labelOf(node))
+  })
 
   function inline(node: Syntax, depth: number): Node[] {
     if (depth > deepest) return [run(node.from, node.to)]
     const found: Node[] = []
     let at = node.from
+    const hasAddress = !!node.getChild('URL') || (/^(Link|Image)$/.test(node.name) && addresses.has(labelOf(node)))
     for (const child of childrenOf(node)) {
       if (child.from > at) found.push(run(at, child.from))
       at = child.to
       const { name, from, to } = child
       const isAddress = name === 'URL' && /^(Link|Image)$/.test(node.name) && /\]\(\s*<?$/.test(text.slice(node.from, from))
-      if (syntax.has(name) || isAddress) continue
+      if (syntax.has(name) || isAddress || (hasAddress && linkSyntax.has(name))) continue
       const tag = inlineTags[name]
       if (tag) found.push(element(tag, child, inline(child, depth + 1)))
       else if (name === 'Escape') found.push(run(from + 1, to))
@@ -66,21 +90,29 @@ export function parse(text: string, format: 'markdown' | 'text'): Element[] {
       case 'ListItem': return [element('li', node, blocks())]
       case 'Blockquote': return [quoteOrNote(element('blockquote', node, blocks()))]
       case 'HorizontalRule': return [element('hr', node, [])]
-      case 'Table': return [element('table', node, childrenOf(node).filter((row) => row.name !== 'TableDelimiter').map((row) =>
-        element('tr', row, childrenOf(row).filter((cell) => cell.name === 'TableCell').map((cell) =>
-          element(row.name === 'TableHeader' ? 'th' : 'td', cell, inline(cell, depth))))))]
+      case 'Table': return [element('table', node, childrenOf(node).filter((row) => row.name !== 'TableDelimiter').map((row) => {
+        // The parser has no node for an empty cell. Without one, the values after it would stand under the wrong heading.
+        const cells = childrenOf(row).flatMap((child, i, all): (Range & { node?: Syntax })[] => {
+          if (child.name === 'TableCell') return [{ from: child.from, to: child.to, node: child }]
+          return i > 0 && all[i - 1]!.name === 'TableDelimiter' ? [{ from: all[i - 1]!.to, to: child.from }] : []
+        })
+        return element('tr', row, cells.map((cell) => element(row.name === 'TableHeader' ? 'th' : 'td', cell, cell.node ? inline(cell.node, depth) : [])))
+      }))]
       case 'FencedCode':
       case 'CodeBlock': {
         const info = childrenOf(node).find((child) => child.name === 'CodeInfo')
-        const language = info && text.slice(info.from, info.to).split(/\s/)[0]
+        const language = info && text.slice(info.from, info.to)
         const lines = childrenOf(node).filter((child) => child.name === 'CodeText').flatMap(({ from, to }) => color(run(from, to), language))
         return [{ ...element('pre', node, lines), language }]
       }
+      case 'LinkReference': return addresses.has(labelOf(node)) && used.has(labelOf(node)) ? [] : [element('p', node, [run(node.from, node.to)])]
+      case 'CommentBlock':
+      case 'ProcessingInstructionBlock':
       case 'HTMLBlock': {
         const found: Node[] = []
         let at = node.from
         const add = (to: number) => { if (text.slice(at, to).trim()) found.push(run(at, to)) }
-        for (const tag of text.slice(node.from, node.to).matchAll(/<[^<>]*>/g)) {
+        for (const tag of text.slice(node.from, node.to).matchAll(htmlSyntax)) {
           add(node.from + tag.index)
           at = node.from + tag.index + tag[0].length
         }
@@ -90,14 +122,14 @@ export function parse(text: string, format: 'markdown' | 'text'): Element[] {
       default: return [element('p', node, inline(node, depth))]
     }
   }
-  return childrenOf(markdown.parse(text).topNode).flatMap((node) => block(node, 0))
+  return childrenOf(top).flatMap((node) => block(node, 0))
 }
 
 /** "> ℹ️ Note:" is how the bundled pages write a note. The word becomes a label; the sign before it ("ℹ" counts as a letter) is left out. */
 function quoteOrNote(quote: Element): Element {
   const paragraph = quote.children[0] as Element | undefined
   const first = paragraph?.children?.[0] as Run | undefined
-  const [all, sign = '', word = ''] = (first?.text && /^((?:ℹ|[^\p{L}\n])*)((?:Note|Warning|Tip|Important):?)(?=\s)/u.exec(first.text)) || []
+  const [all, sign = '', word = ''] = (first?.text && /^((?:ℹ|[^\p{L}\p{N}\n])*)((?:Note|Warning|Tip|Important):?)(?=\s)/u.exec(first.text)) || []
   if (!all || !paragraph || !first) return quote
   const start = first.from + sign.length
   const end = start + word.length
@@ -111,7 +143,7 @@ const colors: Color[] = ['comment', 'string', 'key', 'digits']
 
 function color(code: Run, language = ''): Run[] {
   // A long block of unclosed comments would take the expression minutes.
-  if (code.text.length > 20_000 || !/^(js|jsx|mjs|cjs|ts|tsx|javascript|typescript|json)$/i.test(language)) return [code]
+  if (code.text.length > 20_000 || !/^(js|jsx|mjs|cjs|ts|tsx|javascript|typescript|json)(\s|$)/i.test(language)) return [code]
   const found: Run[] = []
   let at = 0
   const add = (to: number, color?: Color) => {
@@ -163,8 +195,13 @@ export function visible(nodes: Node[], parent: Partial<Visible> = {}): Visible[]
 }
 
 /** False if the whole place is syntax, such as the address of a link. Then there is nothing to mark. */
-export const canMark = (nodes: Node[], place: Range) =>
-  visible(nodes).some((run) => cut(run, place, []).some((piece) => piece.inPlace && piece.text.trim()))
+export const canMark = (nodes: Node[], place: Range) => placeText(nodes, place) !== ''
+
+const touching = (nodes: Node[], { from, to }: Range) => nodes.filter((node) => node.to > from && node.from < to)
+
+/** The visible text of a place, in one line. */
+export const placeText = (nodes: Node[], place: Range) => visible(touching(nodes, place))
+  .flatMap((run) => [...cut(run, place, []).filter((piece) => piece.inPlace).map((piece) => piece.text), run.endsBlock ? ' ' : '']).join('').replace(/\s+/g, ' ').trim()
 
 const common = new Set(('a about after an and are as at be by can do does for from has have how i if in is it its my not of on or should so than that the then there this to was what when ' +
   'where which who why will with you your').split(' '))
@@ -177,55 +214,49 @@ function stem(text: string) {
 }
 
 /** The words of the question in the visible text between two places. */
-export function findWords(nodes: Node[], question: string, within: Range): Range[] {
+export function findWords(nodes: Node[], question: string, within: Range): (Range & { text: string })[] {
   const wanted = new Set([...question.matchAll(word)].map(([text]) => text.toLowerCase()).filter((text) => !common.has(text)).map(stem))
   return visible(nodes).filter((run) => !run.isHeading && run.to > within.from && run.from < within.to && run.text.length === run.to - run.from)
     .flatMap((run) => [...run.text.matchAll(word)].filter(([text]) => wanted.has(stem(text)))
-      .map((match) => ({ from: run.from + match.index, to: run.from + match.index + match[0].length })))
+      .map((match) => ({ text: match[0], from: run.from + match.index, to: run.from + match.index + match[0].length })))
 }
 
 export type FlatPiece = { text: string; isCode: boolean; isWord: boolean }
 const plain = (text: string): FlatPiece => ({ text, isCode: false, isWord: false })
 
-/** A quote in one line, without the syntax. A quote that is only syntax stays as it is written. */
-export function flatQuote(quote: string): FlatPiece[] {
-  const runs = visible(parse(quote, 'markdown'))
-  if (!runs.some((run) => run.text.trim())) return [plain(quote)]
-  return runs.flatMap((run) => [{ text: run.text, isCode: run.isCode, isWord: false }, ...(run.endsBlock ? [plain(' ')] : [])])
-}
-
-/** About `length` characters of a passage, from the last place that still shows the most words of the question. */
-export function excerpt(passage: string, format: 'markdown' | 'text', question: string, length = 220): FlatPiece[] {
-  const tree = parse(passage, format)
-  const words = findWords(tree, question, { from: 0, to: passage.length })
-  const runs = visible(tree).filter((run) => !run.isHeading)
-  if (!runs.length) return flatQuote(passage)
+/** About `length` characters of a passage, from the last place that still shows the most words of the question. `nodes` is the whole document. */
+export function excerpt(nodes: Node[], place: Range, question: string, length = 220): FlatPiece[] {
+  const near = touching(nodes, place)
+  const words = findWords(near, question, place)
+  const all = visible(near).filter((run) => run.to > place.from && run.from < place.to)
+  const runs = all.some((run) => !run.isHeading) ? all.filter((run) => !run.isHeading) : all
   const starts = runs.flatMap((run, i) => [
-    ...(i === 0 || runs[i - 1]!.endsBlock ? [run.from] : []),
+    ...(i === 0 || runs[i - 1]!.endsBlock ? [Math.max(run.from, place.from)] : []),
     ...(run.isCode ? [] : [...run.text.matchAll(/[.!?]\s+(?=\S)/g)].map((match) => run.from + match.index + match[0].length)),
-  ])
-  const first = starts[0] ?? 0
+  ]).filter((at) => at >= place.from && at < place.to)
+  const first = starts[0] ?? place.from
   let start = first
   let best = 1
   for (const at of starts) {
     const inside = words.filter(({ from, to }) => from >= at && to <= at + length)
-    const score = 3 * new Set(inside.map(({ from, to }) => stem(passage.slice(from, to)))).size + Math.min(inside.length, 6) / 2
+    const score = 3 * new Set(inside.map(({ text }) => stem(text))).size + Math.min(inside.length, 6) / 2
     if (score >= best) [start, best] = [at, score]
   }
 
   const pieces = start > first ? [plain('… ')] : []
   let left = length
   for (const run of runs) {
-    for (const { text, inPlace, isWord } of cut(run, { from: start, to: passage.length }, words)) {
+    for (const { text, inPlace, isWord } of cut(run, { from: start, to: place.to }, words)) {
       if (!inPlace) continue
       const flat = text.replace(/\s+/g, ' ')
       if (flat.length <= left) {
         pieces.push({ text: flat, isCode: run.isCode, isWord })
         left -= flat.length
-      } else {
-        const short = flat.slice(0, left).replace(/\s\S*$/, '').replace(/[\uD800-\uDBFF]$/, '')
-        return [...pieces, { text: short, isCode: run.isCode, isWord }, plain(' …')]
+        continue
       }
+      const whole = /^.*(?=\s)/.exec(flat.slice(0, left + 1))?.[0] ?? ''
+      const short = whole || left < length ? whole : flat.slice(0, left).replace(/[\uD800-\uDBFF]$/, '') // One endless word.
+      return [...pieces, ...(short ? [{ text: short, isCode: run.isCode, isWord }] : []), plain(' …')]
     }
     if (run.endsBlock) pieces.push(plain(' '))
   }
