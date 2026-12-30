@@ -1,0 +1,279 @@
+{
+  "set": "practice",
+  "commit": "5eab0b310208a287c62ded87140a673066485124",
+  "settings": {
+    "index": "bge-small-en-v1.5@5c38ec7c405ec4b44b94cc5a9bb96e735b38267a rules-1",
+    "passageLength": 1000,
+    "listLength": 20,
+    "lengthNormalization": 1,
+    "fusionConstant": 60
+  },
+  "passages": 720,
+  "cutQuotes": 0,
+  "scores": [
+    {
+      "search": "full_text",
+      "all": {
+        "found": 6,
+        "of": 20,
+        "recallAt5": 0.3,
+        "interval95": [
+          0.1455,
+          0.519
+        ],
+        "mrrAt10": 0.1767
+      },
+      "same": {
+        "found": 5,
+        "of": 6,
+        "recallAt5": 0.8333,
+        "interval95": [
+          0.4365,
+          0.9699
+        ],
+        "mrrAt10": 0.5056
+      },
+      "different": {
+        "found": 1,
+        "of": 14,
+        "recallAt5": 0.0714,
+        "interval95": [
+          0.0127,
+          0.3147
+        ],
+        "mrrAt10": 0.0357
+      }
+    },
+    {
+      "search": "vector",
+      "all": {
+        "found": 11,
+        "of": 20,
+        "recallAt5": 0.55,
+        "interval95": [
+          0.3421,
+          0.7418
+        ],
+        "mrrAt10": 0.4359
+      },
+      "same": {
+        "found": 6,
+        "of": 6,
+        "recallAt5": 1,
+        "interval95": [
+          0.6097,
+          1
+        ],
+        "mrrAt10": 1
+      },
+      "different": {
+        "found": 5,
+        "of": 14,
+        "recallAt5": 0.3571,
+        "interval95": [
+          0.1634,
+          0.6124
+        ],
+        "mrrAt10": 0.1941
+      }
+    },
+    {
+      "search": "hybrid",
+      "all": {
+        "found": 8,
+        "of": 20,
+        "recallAt5": 0.4,
+        "interval95": [
+          0.2188,
+          0.6134
+        ],
+        "mrrAt10": 0.3546
+      },
+      "same": {
+        "found": 6,
+        "of": 6,
+        "recallAt5": 1,
+        "interval95": [
+          0.6097,
+          1
+        ],
+        "mrrAt10": 0.8667
+      },
+      "different": {
+        "found": 2,
+        "of": 14,
+        "recallAt5": 0.1429,
+        "interval95": [
+          0.0401,
+          0.3994
+        ],
+        "mrrAt10": 0.1351
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "search": "vector",
+      "against": "full_text",
+      "wins": 6,
+      "losses": 1,
+      "p": 0.125
+    },
+    {
+      "search": "hybrid",
+      "against": "full_text",
+      "wins": 2,
+      "losses": 0,
+      "p": 0.5
+    },
+    {
+      "search": "hybrid",
+      "against": "vector",
+      "wins": 1,
+      "losses": 4,
+      "p": 0.375
+    }
+  ],
+  "positions": [
+    {
+      "id": "q05",
+      "wording": "same",
+      "full_text": 5,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q08",
+      "wording": "different",
+      "full_text": null,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q10",
+      "wording": "different",
+      "full_text": null,
+      "vector": 7,
+      "hybrid": 15
+    },
+    {
+      "id": "q13",
+      "wording": "different",
+      "full_text": null,
+      "vector": 5,
+      "hybrid": 12
+    },
+    {
+      "id": "q20",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q26",
+      "wording": "same",
+      "full_text": 3,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q30",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q33",
+      "wording": "same",
+      "full_text": 15,
+      "vector": 1,
+      "hybrid": 5
+    },
+    {
+      "id": "q34",
+      "wording": "same",
+      "full_text": 1,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q36",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q38",
+      "wording": "different",
+      "full_text": null,
+      "vector": 2,
+      "hybrid": 6
+    },
+    {
+      "id": "q40",
+      "wording": "different",
+      "full_text": null,
+      "vector": 8,
+      "hybrid": 14
+    },
+    {
+      "id": "q41",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q43",
+      "wording": "same",
+      "full_text": 1,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q44",
+      "wording": "different",
+      "full_text": null,
+      "vector": 4,
+      "hybrid": 10
+    },
+    {
+      "id": "q49",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q50",
+      "wording": "same",
+      "full_text": 2,
+      "vector": 1,
+      "hybrid": 1
+    },
+    {
+      "id": "q53",
+      "wording": "different",
+      "full_text": null,
+      "vector": null,
+      "hybrid": null
+    },
+    {
+      "id": "q54",
+      "wording": "different",
+      "full_text": 2,
+      "vector": 14,
+      "hybrid": 2
+    },
+    {
+      "id": "q56",
+      "wording": "different",
+      "full_text": null,
+      "vector": 2,
+      "hybrid": 8
+    }
+  ]
+}
