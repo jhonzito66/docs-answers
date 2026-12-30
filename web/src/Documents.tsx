@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react'
-import type { AlreadyAddedDetails, DocumentInput, DocumentSummary, Meta } from '../../server/src/schema.ts'
-import { asFailure, call, Failure } from './api.ts'
+import type { AlreadyAddedDetails, DocumentSummary, Meta } from '../../server/src/schema.ts'
+import { asFailure, call } from './api.ts'
+import { readFile } from './files.ts'
 import { Icon } from './Icon.tsx'
 import { describeError, describeFileError } from './texts.ts'
 
@@ -12,32 +13,21 @@ type Props = {
   files: FileResult[]
   setFiles: (update: (files: FileResult[]) => FileResult[]) => void
   setStatus: (text: string) => void
+  hasFailed: boolean
   reload: () => Promise<void>
+  onRemoved: (id: string) => void
   litId?: string
   onOpen: (id: string) => void
 }
 
-async function add(file: File, limits: Meta['limits']) {
-  const [, name, ending] = /^(.*)\.(md|txt)$/i.exec(file.name) ?? []
-  if (name === undefined || !ending) throw new Failure('wrong_type')
-  if (file.size > limits.documentBytes) throw new Failure('text_too_large')
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-  } catch {
-    throw new Failure('not_utf8')
-  }
-  const title = name.slice(0, limits.titleCharacters).replace(/[\uD800-\uDBFF]$/, '')
-  if (!title.trim()) throw new Failure('blank_title')
-  await call('POST', '/documents', { title, format: ending.toLowerCase() === 'md' ? 'markdown' : 'text', text } satisfies DocumentInput)
-}
-
 const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' })
 
-export function Documents({ documents, limits, files, setFiles, setStatus, reload, litId, onOpen }: Props) {
+export function Documents({ documents, limits, files, setFiles, setStatus, hasFailed, reload, onRemoved, litId, onOpen }: Props) {
   const picker = useRef<HTMLInputElement>(null)
   const [removing, setRemoving] = useState<string>()
   const [problem, setProblem] = useState('')
+  const examples = documents?.filter((document) => document.source).length ?? 0
+  const own = (documents?.length ?? 0) - examples
   const isAdding = files.some((file) => file.state === 'Adding' || file.state === 'Waiting')
 
   async function addAll(chosen: File[]) {
@@ -48,7 +38,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
       const update = (next: Omit<FileResult, 'name'>) => setFiles((all) => all.map((other, j) => (j === i ? { name: other.name, ...next } : other)))
       update({ state: 'Adding' })
       try {
-        await add(file, limits)
+        await call('POST', '/documents', await readFile(file, limits))
         added++
         update({ state: 'Added' })
       } catch (error) {
@@ -74,6 +64,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
     }
     setProblem('')
     setStatus(text)
+    onRemoved(id) // Now: the list may fail to load.
     await reload().catch(() => setProblem('The list could not be read again. Reload the page.'))
     setRemoving(undefined)
     requestAnimationFrame(() => (document.getElementById(`document-${next}`) ?? document.getElementById('library-heading'))?.focus())
@@ -84,7 +75,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
       <div className="libraryhead">
         <div>
           <h2 id="library-heading" tabIndex={-1}>Your documents</h2>
-          {documents && limits && <p className="note">{documents.length} of {limits.documents}. Markdown or plain text, up to {limits.documentBytes / 1000} KB each. English works best.</p>}
+          {documents && limits && <p className="note">{examples > 0 && `${examples} example ${examples === 1 ? 'document' : 'documents'}, `}{own} of your own. Up to {limits.documents} in all, Markdown or plain text, {limits.documentBytes / 1000} KB each. English works best.</p>}
         </div>
         <button type="button" className="second" aria-disabled={isAdding || !limits} onClick={() => { if (!isAdding && limits) picker.current?.click() }}>
           <Icon name="plus" />{isAdding ? `Adding ${files.filter((file) => file.state !== 'Waiting').length} of ${files.length}` : 'Add documents'}
@@ -94,6 +85,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
           event.target.value = '' // Or the same file could not be chosen again.
         }} />
       </div>
+      {!removing && <p className="problem" role="alert">{problem}</p>}
       {files.length > 0 && (
         <ul className="files" aria-label="Added files">
           {files.map((file, i) => {
@@ -108,7 +100,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
           })}
         </ul>
       )}
-      {!documents && <p className="late note empty">Loading documents...</p>}
+      {!documents && <p className="late note empty">{hasFailed ? 'The documents could not be loaded.' : 'Loading documents...'}</p>}
       {documents?.length === 0 && (
         <div className="empty">
           <h3>No documents yet</h3>
@@ -127,7 +119,7 @@ export function Documents({ documents, limits, files, setFiles, setStatus, reloa
             ) : (
               <>
                 <button type="button" id={`document-${document.id}`} className="open" onClick={() => onOpen(document.id)}>
-                  <b>{document.title}</b><span>{document.source ? 'Example' : `Added ${day.format(new Date(document.createdAt))}`}</span>
+                  <b>{document.title}</b>{!document.source && <span>Added {day.format(new Date(document.createdAt))}</span>}
                 </button>
                 <button type="button" id={`remove-${document.id}`} className="round" aria-label={`Remove ${document.title}`} title="Remove" onClick={() => { setProblem(''); setRemoving(document.id) }}><Icon name="close" /></button>
               </>

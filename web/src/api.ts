@@ -17,7 +17,9 @@ export async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, b
   let json: unknown
   try {
     response = await fetch(`/api/v1${path}`, {
-      method, cache: 'no-store', ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+      method, cache: 'no-store',
+      signal: method === 'GET' ? AbortSignal.timeout(20_000) : undefined, // Reading is quick. An answer or a long text is not.
+      ...(body !== undefined && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     })
     json = response.status === 204 ? undefined : await response.json()
   } catch {
