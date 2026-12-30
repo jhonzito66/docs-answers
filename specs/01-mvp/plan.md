@@ -191,6 +191,8 @@ The joined query was tried on PostgreSQL 17 with an apostrophe and operators in 
   only `NOT_IN_PASSAGES`.
 - Thinking cannot be turned off on this model, and it counts toward `max_tokens`. If practice answers are cut off, raise the limit before the held-out run.
 - No tools, no SDK retries, 60-second limit. The address is fixed to `https://api.anthropic.com`, so the environment cannot send the key elsewhere.
+- The log gets one line when a paid call starts and one when it ends. A stop of the server waits at most 8 seconds. A call that
+  takes longer is lost: the log then has only its first line, without the token counts.
 - No automatic second model after a refusal. It would mix two models in one evaluation.
 
 **The check** (`citations.ts`): a pure function of the answer, the passages and the stored texts.
@@ -211,6 +213,7 @@ The joined query was tried on PostgreSQL 17 with an apostrophe and operators in 
 | Cited document changed | 409 `documents_changed` |
 | Another paid call is running | 429 `busy` |
 | Call limit of this start reached, or rate limit at the API | 429 `call_limit_reached`, 429 `provider_rate_limited` |
+| The server stops during the search for an answer | 503 `stopping`, and no paid call |
 | Refused, cut off, timeout, other API failure | 502 `model_refused`, `answer_cut_off`, `provider_timeout`, `provider_failed` |
 
 **Hidden instructions.** Anthropic advises putting outside content in tool results. That needs a tool call, and here there is none. The design

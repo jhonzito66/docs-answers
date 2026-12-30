@@ -23,10 +23,13 @@ mock.method(Socket.prototype, 'connect', function (this: Socket, ...args: any[])
 
 const pool = await testDatabase()
 let questionsEmbedded = 0
+/** Runs in the middle of a vector search. */
+let whileSearching: () => unknown
 const embedder: Embedder = {
   embedPassages: async (texts) => texts.map(() => Array(384).fill(1)),
   embedQuestion: async () => {
     questionsEmbedded++
+    await whileSearching()
     return Array(384).fill(1)
   },
 }
@@ -49,6 +52,7 @@ beforeEach(async () => {
   await app?.close()
   app = live()
   reply = () => assert.fail('The paid API was called')
+  whileSearching = () => {}
   requests = 0
   logged = ''
   await pool.query('DELETE FROM documents')
@@ -274,12 +278,12 @@ test('at most 100 paid calls per start: failed ones count, refused questions do 
   await restarted.close()
 })
 
-async function listen(t: TestContext) {
+async function listen(t: TestContext, mode = 'full_text') {
   const address = await app.listen({ host: '127.0.0.1', port: 0 })
   const outgoing = request(`${address}/api/v1/answers`, { method: 'POST', headers: { 'content-type': 'application/json' } })
   t.after(() => outgoing.destroy())
   outgoing.on('error', () => {})
-  outgoing.end(JSON.stringify({ question: 'limit' }))
+  outgoing.end(JSON.stringify({ question: 'limit', mode }))
   return outgoing
 }
 
@@ -297,11 +301,51 @@ test('a caller that hangs up does not free the place for another paid call', { t
   assert.doesNotMatch(logged, /"level":50/)
 })
 
+/** A vector search that waits until the test ends it. */
+function heldSearch() {
+  const { promise: started, resolve: start } = Promise.withResolvers<void>()
+  const { promise: end, resolve: finish } = Promise.withResolvers<void>()
+  whileSearching = () => {
+    start()
+    return end
+  }
+  return { started, finish }
+}
+
+test('a caller that hangs up during the search causes no paid call', { timeout: 10_000 }, async (t) => {
+  await add('The limit is 1 MB.')
+  const { started, finish } = heldSearch()
+  const outgoing = await listen(t, 'vector')
+  await started
+  outgoing.destroy()
+  await setTimeout(100)
+  finish()
+  await setTimeout(300)
+  assert.equal(requests, 0)
+  assert.doesNotMatch(logged, /"level":50/)
+})
+
+test('a stop during the search causes no paid call, and the caller gets a reply', { timeout: 10_000 }, async (t) => {
+  await add('The limit is 1 MB.')
+  const { started, finish } = heldSearch()
+  const outgoing = await listen(t, 'vector')
+  await started
+  const closed = app.close()
+  await setTimeout(100)
+  finish()
+  const [response] = await once(outgoing, 'response')
+  const { error } = JSON.parse(Buffer.concat(await response.toArray()).toString())
+  assert.deepEqual([response.statusCode, error.code, requests], [503, 'stopping', 0])
+  await closed
+})
+
 test('a stop during a paid call waits for its answer', { timeout: 10_000 }, async (t) => {
   await add('The limit is 1 MB.')
   const { started, finish } = heldCall()
   const outgoing = await listen(t)
   await started
+  // If the server is stopped before the answer, only this line says that a call was made.
+  assert.match(logged, /"call":\{"number":1\},"msg":"Paid call started"/)
   const closed = app.close()
   await setTimeout(100)
   finish()

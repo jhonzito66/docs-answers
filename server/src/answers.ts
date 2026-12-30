@@ -24,6 +24,10 @@ function refuse(code: keyof typeof refusals): never {
 export const answerRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, deps) => {
   let running = 0
   let calls = 0
+  let stopping = false
+  app.addHook('preClose', async () => {
+    stopping = true
+  })
 
   app.post('/answers', {
     schema: {
@@ -39,17 +43,20 @@ export const answerRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, d
         'Errors: 400 `invalid_request`, `blank_question`, `nul_character`, `not_utf8`, `bad_request` (not JSON); ' +
         '409 `documents_changed` (a cited document was replaced or removed meanwhile); 413 `text_too_large`; 415 `bad_request` (another content type); ' +
         `429 \`busy\` (another answer is being written), \`call_limit_reached\` (${limits.paidCallsPerStart} paid calls since the start of the server, failed ones ` +
-        'included), `provider_rate_limited`; 502 `model_refused`, `answer_cut_off`, `provider_timeout`, `provider_failed`; 503 `search_timeout`. ' +
+        'included), `provider_rate_limited`; 502 `model_refused`, `answer_cut_off`, `provider_timeout`, `provider_failed`; 503 `search_timeout`, `stopping`. ' +
         'A failed call is never repeated by the server, and may have been paid.',
       body: answerInputSchema,
       response: { 200: answerSchema, '4xx': errorSchema, '5xx': errorSchema },
     },
-  }, async ({ body: { question, mode = DEFAULT_SEARCH }, log }) => {
+  }, async ({ body: { question, mode = DEFAULT_SEARCH }, log, raw }) => {
     const passages = await search(deps, question, mode, limits.answerPassages)
     const nothing = { parts: [], citations: [], passages }
     if (!passages.length) return { status: 'not_found' as const, reason: 'no_match' as const, ...nothing }
     if (deps.mode === 'passages') return { status: 'passages_only' as const, ...nothing }
 
+    // Both can happen during the search. The answer would be paid, and lost.
+    if (raw.socket.destroyed) throw new HttpError(499, 'caller_left', 'The caller did not wait for the answer.')
+    if (stopping) throw new HttpError(503, 'stopping', 'The server is stopping. Ask again after it starts.')
     if (running >= limits.paidCallsAtOnce) throw new HttpError(429, 'busy', 'Another answer is being written. Wait for it, then ask again.')
     if (calls >= limits.paidCallsPerStart) {
       throw new HttpError(429, 'call_limit_reached', `This server has made its ${limits.paidCallsPerStart} paid calls. Restart it to allow more.`)
@@ -58,6 +65,7 @@ export const answerRoutes: FastifyPluginAsyncTypebox<AnswerDeps> = async (app, d
     // still counts as running: stopping it here would not surely stop the cost.
     running++
     calls++
+    log.info({ call: { number: calls } }, 'Paid call started') // All that the log has of it if the server is stopped before the end.
     const started = performance.now()
     let answer
     try {
