@@ -5,6 +5,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { InferenceSession } from 'onnxruntime-node'
 import { createEmbedder } from '../../src/embedder.ts'
 
 const embedder = await createEmbedder()
@@ -71,6 +72,24 @@ test('adds the prefix of the model card to questions only', async () => {
   const vector = await embedder.embedQuestion(question)
   assert.ok(largestDifference(vector, withPrefix!) < 1e-5)
   assert.ok(largestDifference(vector, without!) > 1e-3)
+})
+
+test('runs one batch at a time, and a failed one does not stop the next', async (t) => {
+  let active = 0
+  let runs = 0
+  const run = async ({ input_ids: { dims } }: { input_ids: { dims: number[] } }) => {
+    assert.equal(++active, 1)
+    await new Promise(setImmediate)
+    active -= 1
+    if (++runs === 2) throw new Error('Second run')
+    return { last_hidden_state: { data: new Float32Array(dims[0]! * dims[1]! * 384).fill(1) } }
+  }
+  t.mock.method(InferenceSession, 'create', async () => ({ run }))
+  const fake = await createEmbedder()
+  const twelve = Array<string>(12).fill('text') // Three batches.
+  const results = await Promise.allSettled([fake.embedPassages(twelve), fake.embedPassages(twelve), fake.embedQuestion('Which?')])
+  assert.deepEqual(results.map(({ status }) => status), ['fulfilled', 'rejected', 'fulfilled'])
+  assert.equal(runs, 5) // Three, one that failed, and the question.
 })
 
 test('starts the runtime without its usage data', async (t) => {

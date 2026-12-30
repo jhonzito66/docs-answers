@@ -73,7 +73,9 @@ not cover. Each one is checked by hand before use.
 
 ### Adding a document
 
-- Markdown (`.md`) and plain text (`.txt`), UTF-8, up to 200 KB each and 100 documents in total.
+- Markdown (`.md`) and plain text (`.txt`), UTF-8, up to 200 KB (200,000 bytes) each and 100 documents in total.
+- At most 1,000 passages in a document. Only a text with very many short sections reaches this: the densest bundled page would
+  give 860 at 200 KB. Without it, 200 KB of tiny headings would keep the search model busy for many minutes.
 - The document can be found as soon as the request ends. There is no queue and no half-added document.
 - **PDF is out.** A PDF has no single, certain text: columns, tables and line breaks depend on the tool that reads it. The main
   promise here is an exact place in an exact text. PDF would need a viewer, a parser and its own tests.
@@ -155,6 +157,7 @@ numbers are about one set of documents in one language, with questions written b
 | Situation | Expected behavior |
 |---|---|
 | Empty file, over 200 KB, not UTF-8, or with a NUL character | Refused with a clear message. Nothing is stored |
+| More than 1,000 passages | Refused with a clear message. Nothing is stored |
 | A PDF renamed to `.md` | Refused: it starts with `%PDF-`, or its bytes are not valid text |
 | Same text added twice | 409 with a link to the first |
 | Process stops while a document is added | The document is not there. The person adds it again |
