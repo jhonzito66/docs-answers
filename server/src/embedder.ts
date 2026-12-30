@@ -1,5 +1,7 @@
 import { readFile } from 'node:fs/promises'
+import { availableParallelism, cpus } from 'node:os'
 import { join } from 'node:path'
+import { setTimeout } from 'node:timers/promises'
 import { Tokenizer } from '@huggingface/tokenizers'
 import { InferenceSession, Tensor } from 'onnxruntime-node'
 import { ensureModelFiles, MODEL_DIRECTORY } from './model-files.ts'
@@ -20,12 +22,33 @@ export type Embedder = {
   embedQuestion(question: string): Promise<number[]>
 }
 
+/**
+ * Runs one batch at a time for the whole process: several at once would block it for as long as all of them together.
+ * A question waits for one batch of each document, not for the document.
+ */
+export function inTurns<Input, Output>(run: (input: Input) => Promise<Output>) {
+  let last: Promise<unknown> = Promise.resolve()
+  return (input: Input) => {
+    const result = last.then(async () => {
+      // Without a pause, only one message of each connection is read between two batches. A new database connection then
+      // needs nine batches, and with slow ones that is longer than its limit in db.ts. With it, one or two are enough.
+      await setTimeout(10)
+      return run(input)
+    })
+    last = result.catch(() => {}) // A failed batch must not stop the next ones.
+    return result
+  }
+}
+
 export async function createEmbedder(): Promise<Embedder> {
   // ONNX Runtime sends usage data to Microsoft unless this is set before the first session.
   process.env.ORT_DISABLE_TELEMETRY = '1'
   await ensureModelFiles()
   const tokenizer = new Tokenizer(JSON.parse(await readFile(join(MODEL_DIRECTORY, 'tokenizer.json'), 'utf8')), {})
-  const session = await InferenceSession.create(join(MODEL_DIRECTORY, 'model.onnx'))
+  // The runtime counts the processors of the computer, also in a container that may use only one. Its threads then use up
+  // that time by waiting for each other. Without such a limit, its own number (0) is the fastest.
+  const allowed = availableParallelism()
+  const session = await InferenceSession.create(join(MODEL_DIRECTORY, 'model.onnx'), { intraOpNumThreads: allowed < cpus().length ? allowed : 0 })
 
   async function runBatch(texts: string[]) {
     const encoded = texts.map((text) => tokenizer.encode(text, { truncation: true, max_length: MAX_TOKENS }).ids)
@@ -53,14 +76,7 @@ export async function createEmbedder(): Promise<Embedder> {
     })
   }
 
-  // One batch at a time for the whole process. Several at once would block it for as long as all of them together, so that
-  // even a new database connection takes too long. A question waits for one batch of each document, not for the document.
-  let last: Promise<unknown> = Promise.resolve()
-  function embedBatch(texts: string[]) {
-    const result = last.then(() => runBatch(texts))
-    last = result.catch(() => {}) // A failed batch must not stop the next ones.
-    return result
-  }
+  const embedBatch = inTurns(runBatch)
 
   return {
     async embedPassages(texts) {

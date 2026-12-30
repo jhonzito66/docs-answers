@@ -257,6 +257,8 @@ JSON everywhere. Errors: `{ error: { code, message, details? } }`.
 - The screen calls route 8 first and shows the passages. In live mode it then calls route 9.
 - A hook refuses a non-GET request whose `Origin` does not match `Host`, and every request whose `Host` is not this computer. This is the
   fix from [invoice-review PR 10](https://github.com/jhonzito66/invoice-review/pull/10), used from the start.
+- The server also serves the built page from `web/dist`, if that folder exists. Its content security policy allows only files of this
+  server: no inline script or style, and no `data:` address.
 - `/docs` gets its own content security policy, because its page needs other rules than the app.
 
 ## Evaluation
@@ -330,7 +332,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 | Full text wins, and vector search looks useless | This is a result, not a failure. Q3 decides before the numbers are known |
 | The model knows Fastify from training | Questions about real topics that are not in the documents; the owner's `supported` marks |
 | ONNX Runtime sends usage data to Microsoft by default (AC2) | `createEmbedder` turns it off before the first session, and a test with the real model checks it. The Dockerfile sets `ORT_DISABLE_TELEMETRY=1` too |
-| The model blocks the process while it works (0.2 s for 40 passages in a container with 4 CPUs, 2 s with one) | Batches of 4, one at a time for the whole process, and other requests run between them. T06 measures it, and the health check of T13 waits longer than that |
+| The model blocks the process while it works (0.2 s for 40 passages in a container with 4 CPUs, 2 s with one) | Batches of 4, one at a time for the whole process, and other requests run between them. A pause of 10 ms before each batch lets new database connections open: without it, nine of ten additions at once failed in a container. The health check waits longer than a batch |
 | The runtime fails on Node 26 or in the image | T05 comes early. Way out: the WebAssembly runtime, `onnxruntime-web`, which is slower |
 | Hugging Face is down or the file moves | Fixed revision and checksum. An existing image keeps working |
 | Lists, tables or code are cited in large pieces | The API splits plain text into sentences. Look at practice answers; the documented alternative is our own blocks |
