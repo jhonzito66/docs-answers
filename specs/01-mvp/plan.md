@@ -110,7 +110,7 @@ server/
   src/answers.ts        search, call, check, limits
   src/app.ts            Fastify setup, security, errors, OpenAPI
   src/eval.ts           both evaluations
-  test/unit/  test/db/
+  test/unit/  test/db/  test/model/ (real model)
 web/
   package.json  index.html  vite.config.ts  playwright.config.ts
   src/main.tsx  src/api.ts  src/styles.css
@@ -301,7 +301,7 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 - **Unit:** passages (also over the whole corpus), citations, metrics and sign test, config, Claude outcomes with a fake client. No network.
 - **Database:** real PostgreSQL with pgvector and a small fake embedder. Refuses a database whose name does not end in `_test`.
 - **End to end:** the real server and built page. Live mode uses a fake Claude client.
-- **CI:** job 1 typecheck, lint, tests, end-to-end; job 2 the search evaluation with the real model, cached; job 3 Compose build and health check. No secrets.
+- **CI:** job 1 typecheck, lint, tests, end-to-end; job 2 `npm run test:model` and the search evaluation with the real model, cached; job 3 Compose build and health check. No secrets.
 
 ## Sequence
 
@@ -321,6 +321,8 @@ For all 80, the expected cost is $1.04 with Sonnet 5.6 and $0.05 with Haiku 5.5.
 | **Questions written by an AI agent may be too easy or too close to the text** | Quote first, other wording for half, results per group, the owner reads all. It stays a limit |
 | Full text wins, and vector search looks useless | This is a result, not a failure. Q3 decides before the numbers are known |
 | The model knows Fastify from training | Questions about real topics that are not in the documents; the owner's `supported` marks |
+| ONNX Runtime sends usage data to Microsoft by default (AC2) | `createEmbedder` turns it off before the first session, and a test with the real model checks it. The Dockerfile sets `ORT_DISABLE_TELEMETRY=1` too |
+| The model blocks the process while it works (0.2 s for 40 passages in a container with 4 CPUs, 2 s with one) | Batches of 4, and other requests run between them. T06 measures it, and the health check of T13 waits longer than that |
 | The runtime fails on Node 26 or in the image | T05 comes early. Way out: the WebAssembly runtime, `onnxruntime-web`, which is slower |
 | Hugging Face is down or the file moves | Fixed revision and checksum. An existing image keeps working |
 | Lists, tables or code are cited in large pieces | The API splits plain text into sentences. Look at practice answers; the documented alternative is our own blocks |

@@ -46,6 +46,7 @@ async function download(file: (typeof MODEL_FILES)[number], path: string) {
   // Each process writes its own file and renames it when it is right, so nobody can see half a file.
   // shortcut: a killed process leaves its .part file, clean these up if that happens outside a Docker build.
   const part = `${path}.${randomUUID()}.part`
+  console.log(`Downloading ${file.name} from Hugging Face (once)`)
   try {
     const response = await fetch(file.url)
     if (!response.ok || !response.body) throw new Error(`The server answered ${response.status}`)

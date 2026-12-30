@@ -58,7 +58,7 @@ tasks do not touch the lockfile. `docs/ai-workflow.md` changes only in T01, T08 
 
 ### T08 - Search evaluation and the decision
 - **Files:** `server/src/eval.ts`, `server/test/unit/eval.test.ts`, `evaluation/results/*.json`, `server/src/search.ts` (default, and settings if practice changes them), `.github/workflows/ci.yml`, `docs/ai-workflow.md`
-- **What:** The free evaluation. First practice questions, then fix the settings in a commit, then one held-out run. Apply the rule. Add log rows for T01 to T07.
+- **What:** The free evaluation. First practice questions, then fix the settings in a commit, then one held-out run. Apply the rule. Add log rows for T01 to T07. CI job 2 also runs `npm run test:model`.
 - **Done when:** AC21 holds. Metrics and sign test are tested with examples worked out by hand. The commit with the settings is older than the held-out result. The PR shows the table, the decision and three misses with their reason.
 - **Depends on:** T07
 - **Stop:** the owner sees the numbers before T09.

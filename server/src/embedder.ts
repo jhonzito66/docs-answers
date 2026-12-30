@@ -35,6 +35,7 @@ export async function createEmbedder(): Promise<Embedder> {
       inputIds.set(ids.map(BigInt), row * width)
       attentionMask.fill(1n, row * width, row * width + ids.length)
     })
+    // In spite of the await, this blocks the process until the batch is done. Other requests run between batches.
     const output = await session.run({
       input_ids: new Tensor('int64', inputIds, shape),
       attention_mask: new Tensor('int64', attentionMask, shape),
